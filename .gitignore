@@ -10,3 +10,10 @@ __pycache__/
 *.keystore
 *.sqlite
 *.log
+engines/work/
+engines/out/
+core/out/
+.gradle/
+.kotlin/
+local.properties
+.cxx/
