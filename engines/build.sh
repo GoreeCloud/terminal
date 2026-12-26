@@ -61,11 +61,11 @@ build() {
   cp "$w/openssl/LICENSE.txt" "$out/licenses/openssl.txt"
 
   echo "== OpenSSH $OPENSSH for $abi"
-  (cd "$w/openssh" && export CC="$bin/$cpu-linux-android$API-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib" STRIP="$bin/llvm-strip" CFLAGS="$hard -fPIE" LDFLAGS="-pie $link" && \
+  (cd "$w/openssh" && export CC="$bin/$cpu-linux-android$API-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib" STRIP="$bin/llvm-strip" CFLAGS="$hard -fPIE -Wno-deprecated-declarations" LDFLAGS="-pie $link" && \
     ./configure --host="$cpu-linux-android" --prefix=/nowhere --sysconfdir=/nowhere/etc --with-ssl-dir="$w/ssl" --without-zlib --with-sandbox=no --without-pam --without-shadow \
       --disable-security-key --disable-strip --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-libutil --disable-pututline --disable-pututxline \
       > configure.log 2>&1 || { tail -40 configure.log; echo "--- config.log"; grep -B2 -A12 "error:" config.log | tail -60; exit 1; }
-    make -j"$(nproc)" ssh > make.log 2>&1 || { grep -E "error|undefined" make.log | head -40; tail -20 make.log; exit 1; }
+    make -j"$(nproc)" ssh > make.log 2>&1 || { grep -vE "^/usr.*clang |warning: .*deprecated" make.log | grep -B14 -A8 -E "error:|undefined" | cut -c1-220 | head -120; exit 1; }
     "$STRIP" -o "$out/ssh" ssh)
   cp "$w/openssh/LICENCE" "$out/licenses/openssh.txt"
   check "$abi" "$bin" "$out"
