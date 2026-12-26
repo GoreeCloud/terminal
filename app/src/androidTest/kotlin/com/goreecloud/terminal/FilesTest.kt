@@ -53,8 +53,8 @@ class FilesTest {
     @Test fun nothingIsOverwritten() = files { f, d ->
         f.create("$d/a.yaml", yaml.toByteArray(), 384)
         val t = TextFile.open(f, "$d/a.yaml"); there("sed -i 's/0.4.2/0.4.3/' $d/a.yaml")
-        val mine = yaml.replace("en", "de"); val c = t.save(mine) as Saved.Clash
-        assertEquals("nothing was written", yaml.replace("0.4.2", "0.4.3"), String(f.read("$d/a.yaml", 999))); assertEquals(yaml.replace("0.4.2", "0.4.3").replace("en", "de"), c.both); assertEquals(5, c.mineAt); assertEquals(3, c.theirsAt)
+        val mine = yaml.replace(": en", ": de"); val c = t.save(mine) as Saved.Clash
+        assertEquals("nothing was written", yaml.replace("0.4.2", "0.4.3"), String(f.read("$d/a.yaml", 999))); assertEquals(yaml.replace("0.4.2", "0.4.3").replace(": en", ": de"), c.both); assertEquals(5, c.mineAt); assertEquals(3, c.theirsAt)
         there("echo '# again' >> $d/a.yaml") // It changes once more while the person decides.
         assertTrue("an older answer does not count", t.save(c.both!!, over = c.theirs) is Saved.Clash)
         val again = t.save(mine) as Saved.Clash; assertEquals(Saved.Done, t.save(again.both!!, over = again.theirs)); assertEquals("de:0.4.3:# again", there("echo $(grep -o 'de$' $d/a.yaml):$(grep -o '0.4.3' $d/a.yaml):$(tail -1 $d/a.yaml)"))
@@ -81,7 +81,7 @@ class FilesTest {
         there("mkdir $d/x; echo a > $d/x/a.txt; chmod 500 $d/x"); val t = TextFile.open(f, "$d/x/a.txt"); assertEquals(Saved.Done, t.save("b\n")); assertEquals("b", there("cat $d/x/a.txt"))
     }
     @Test fun lists() = files { f, d ->
-        there("cd $d; mkdir data Zoo; touch b.yaml A.yaml '.env' 'with space' 'quote\"' '-rf'; touch \"\$(printf 'bad\\377')\"; mkdir many; cd many; seq 1 3000 | xargs touch")
+        there("cd $d; mkdir data Zoo; touch -- b.yaml A.yaml '.env' 'with space' 'quote\"' '-rf'; touch -- \"\$(printf 'bad\\377')\"; mkdir many; cd many; seq 1 3000 | xargs touch")
         val l = f.list(d); assertEquals(listOf("data", "many", "Zoo", "-rf", ".env", "A.yaml", "b.yaml", "quote\"", "with space"), l.map { it.name }); assertTrue(l[0].folder); assertFalse(l[4].folder)
         assertEquals(3000, f.list("$d/many").size); assertEquals("/", f.real("/")); assertTrue(f.real(".").startsWith("/"))
         TextFile.open(f, "$d/-rf").let { assertEquals(Saved.Done, it.save("x")) }; assertEquals("new.yaml", TextFile.create(f, "$d/new.yaml").name)

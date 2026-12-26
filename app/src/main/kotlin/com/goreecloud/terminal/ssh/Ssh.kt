@@ -42,13 +42,14 @@ class Ssh(context: Context) {
         Sftp(start(listOf("-F", written(agent).path, "-T", "-p", to.port.toString(), "-l", to.user, "-s", "--", to.host, "sftp")))
     /**
      * Asks a computer for its host key, without signing in and without sending a user name that means anything.
-     * What it says goes into [into]. The answer is what ssh complained about.
+     * What it says goes into [into]. The answer is what ssh complained about. At a lower level, ssh would not say that a
+     * server no longer has the kind of key that is known, and that is a warning sign.
      */
     internal fun ask(to: Computer, into: File, types: String?): String {
         val o = mutableListOf("-F", "none", "-T", "-p", to.port.toString(), "-l", "terminal")
         for (s in listOf("UserKnownHostsFile=${quoted(into)}", "GlobalKnownHostsFile=none", "StrictHostKeyChecking=accept-new", "UpdateHostKeys=no", "HashKnownHosts=no", "VerifyHostKeyDNS=no",
             "PreferredAuthentications=none", "PubkeyAuthentication=no", "PasswordAuthentication=no", "KbdInteractiveAuthentication=no", "BatchMode=yes", "IdentityAgent=none", "IdentityFile=none",
-            "ConnectTimeout=15", "LogLevel=ERROR") + listOfNotNull(types?.let { "HostKeyAlgorithms=$it" })) { o += "-o"; o += s }
+            "ConnectTimeout=15", "LogLevel=INFO") + listOfNotNull(types?.let { "HostKeyAlgorithms=$it" })) { o += "-o"; o += s }
         val p = start(o + listOf("--", to.host, "exit")); p.outputStream.close()
         val said = StringBuilder(); val reader = kotlin.concurrent.thread { said.append(p.errorStream.bufferedReader().readText().take(4000)) }
         if (!p.waitFor(25, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
