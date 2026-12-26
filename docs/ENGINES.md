@@ -67,4 +67,4 @@ Codi cannot call C yet. So a thin layer in C connects the engine, Codi and Andro
 | Status | Engine proof in progress |
 | Internal document revision | rev.1 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T10:25:00+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |

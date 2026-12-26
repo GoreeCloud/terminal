@@ -13,13 +13,16 @@
 - Test what must work and what must be refused. Say whether a real phone or an emulator was used.
 - Keep addresses, host names, user names and real output out of this repository, test data included.
 - Never describe a planned feature as working. Update the affected files in `docs/` in the same pull request.
-- `main` is protected. Every change needs a pull request with the `docs` check passing.
+- `main` is protected. Every change needs a pull request with its checks passing.
+- Change an engine only in `engines/versions.txt`, after checking the signature of its maker. Then update `docs/ENGINES.md`.
+- `engine.c` stays a thin layer without decisions. Those belong into the core in Codi.
+- On a real phone, install for the main user only, and never clear or change what is not yours. `ci/proof.sh` does it that way.
 
-Verify: `python3 scripts/check_docs.py`
+Verify: `python3 scripts/check_docs.py`, `core/test.sh codi` and `ci/proof.sh app.apk test.apk`
 
 | Document control | Value |
 | --- | --- |
-| Status | Planning |
-| Internal document revision | rev.1 |
+| Status | Engine proof |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |

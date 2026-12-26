@@ -1,6 +1,6 @@
 # Security and privacy
 
-> Planned. Nothing here is implemented or tested yet.
+> The app is not finished. The rules marked in [what is tested](#what-is-tested) hold in the engine proof. The rest is planned.
 
 ## Rules
 1. An unknown host fingerprint always asks. A changed one stops the connection.
@@ -20,6 +20,15 @@ Network and notifications. Files are reached only through Android's own file pic
 ## What must be refused
 Tests cover a changed host key, a removed key, hostile escape sequences, hidden characters in pasted text, very long lines, a locked phone, a full disk, and a link that hides its real address.
 
+## What is tested
+In the engine proof, on an emulator and on a real phone:
+- An unknown or changed host key ends the connection before anything is signed.
+- A key that the server does not know, and a person who says no, are refused.
+- The agent answers only two requests: name the key, and sign. Everything else is refused.
+- Host and user names that look like options or contain spaces or line breaks are refused.
+- Output that asks for the clipboard, sets it, asks for the title or sends a picture does nothing. Random bytes and a line of 3 million letters do not end the app.
+- A program that is started sees no open files and no settings of the app.
+
 ## Privacy
 - Analytics are off until someone agrees, and cover only this app.
 - History can be turned off, has a time limit and can be erased.
@@ -34,7 +43,7 @@ Use [private vulnerability reporting](https://github.com/GoreeCloud/terminal/sec
 
 | Document control | Value |
 | --- | --- |
-| Status | Planning |
-| Internal document revision | rev.1 |
+| Status | Engine proof |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |

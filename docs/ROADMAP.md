@@ -5,7 +5,7 @@ Each step ends when its gate passes, not on a date. Order of platforms: Android 
 | Step | What gets built | Gate | Status |
 | --- | --- | --- | --- |
 | 0. Identity | Icon, first drawings, project records, repository with documents only | I approve the icon and the drawings | Passed December 26, 2026 |
-| 1. Engine proof | libghostty-vt, the OpenSSH client, signing in Android Keystore and the Codi core in one small Android build | All four work on my Android 17 phone. Typing stays smooth during heavy output. If Codi or Keystore falls short, the reason and the replacement are written down | Next |
+| 1. Engine proof | libghostty-vt, the OpenSSH client, signing in Android Keystore and the Codi core in one small Android build | All four work on my Android 17 phone. Typing stays smooth during heavy output. If Codi or Keystore falls short, the reason and the replacement are written down | All four work, and typing is within the limit. One hour with the screen off is still open |
 | 2. Daily SSH | Saved computers, import of OpenSSH settings, keys, reconnect, key row, copy and search | I use it instead of Termux for my own servers for two weeks without going back | Planned |
 | 3. Signature | Command blocks, paste guard, context keys, secret shield, runbooks, SFTP, port forwarding, widgets, setup and tips | Refusal tests pass. Every screen matches its approved drawing | Planned |
 | 4. On the phone | A local shell with bundled tools | Works offline on Android 17 while the app targets the current Android version | Planned |
@@ -14,7 +14,7 @@ Each step ends when its gate passes, not on a date. Order of platforms: Android 
 | 7. Handoff and AI | Phone to computer and back, AI help, Mesh interface | A session moves both ways without losing output, and everything works with AI off | Planned |
 
 ## Measured targets
-Nothing has been measured yet.
+[Implemented features](IMPLEMENTED%20FEATURES.md) has the results so far.
 
 | What | Target |
 | --- | --- |
@@ -28,7 +28,7 @@ Nothing has been measured yet.
 
 | Risk | Response |
 | --- | --- |
-| Android stops work in the background | A foreground service with a visible notification, and work kept alive on the server with tmux where it is installed. The right service type and its time limits are tested in step 1 |
+| Android stops work in the background | A foreground service with a visible notification, and work kept alive on the server with tmux where it is installed. Step 1 tests a service of the type `specialUse` for one hour |
 | Key hardware differs between phones | Check what the phone supports, say plainly what is used, and offer a key with a passphrase |
 | Codi is too slow for heavy output | Output goes straight to libghostty-vt. Codi handles sessions and rules, not every byte |
 | libghostty-vt changes | Pin an exact version and build it from source |
@@ -37,7 +37,7 @@ Nothing has been measured yet.
 
 | Document control | Value |
 | --- | --- |
-| Status | Planning |
-| Internal document revision | rev.1 |
+| Status | Engine proof |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |

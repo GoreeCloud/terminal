@@ -8,7 +8,7 @@ A native terminal for Android that connects to your servers over SSH and keeps y
 
 It is free and open source. There are no ads, trackers, accounts or paid features, and AI is optional and off.
 
-> **Planning.** This repository holds documents and drawings only. There is no application code, build or release yet.
+> **Engine proof.** The parts that carry the app work together on a real phone. There is no app to install yet, and no release. See [what works](docs/IMPLEMENTED%20FEATURES.md).
 
 | Session | Sidebar | Paste guard | Your key |
 | --- | --- | --- | --- |
@@ -43,11 +43,20 @@ These are drawings, not screenshots. Names in them are examples. A [drawing of t
 
 - [Roadmap](docs/ROADMAP.md)
 - [Planned features](docs/PLANNED%20FEATURES.md) and [implemented features](docs/IMPLEMENTED%20FEATURES.md)
-- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture](docs/ARCHITECTURE.md) and [engines](docs/ENGINES.md)
 - [Integrations](docs/INTEGRATIONS.md)
 - [Competitive objectives](docs/COMPETITIVE-OBJECTIVES.md)
 - [Security and privacy](SECURITY.md)
 - [Changelogs](docs/CHANGELOGS.md)
+
+## Build it
+
+You need Linux, a JDK 21, Gradle 9.5, the Android SDK with NDK 28.2 and [Codi](https://github.com/GoreeCloud/codi). The [workflow](.github/workflows/android.yml) shows every step.
+
+1. `engines/build.sh fetch`, then `engines/build.sh build arm64-v8a` and the same for `x86_64`
+2. `core/test.sh codi`, then the `codi build` line of the workflow
+3. `gradle :app:assembleDebug :app:assembleDebugAndroidTest`
+4. `ci/proof.sh app.apk test.apk` with an emulator, or with `--phone` for a phone on USB
 
 ## Running your own
 
@@ -55,13 +64,13 @@ Terminal will need no GoreeCloud server or account. No address, account or key i
 
 ## License
 
-[Apache-2.0](LICENSE) for source and documents. The icon, the drawings and the GoreeCloud names are not covered by it. No outside code is included yet.
+[Apache-2.0](LICENSE) for source and documents. The icon, the drawings and the GoreeCloud names are not covered by it. The parts by others keep their own licenses, listed in [engines](docs/ENGINES.md).
 
 Termux, Termius, ConnectBot, JuiceSSH, Ghostty and OpenSSH belong to their makers. GoreeCloud Terminal is not connected with or approved by them.
 
 | Document control | Value |
 | --- | --- |
-| Status | Planning |
-| Internal document revision | rev.1 |
+| Status | Engine proof |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |
