@@ -63,9 +63,11 @@ build() {
   echo "== OpenSSH $OPENSSH for $abi"
   # OpenSSH only believes in __sentinel__ on OpenBSD, and otherwise blanks the word out, which breaks the header of Android.
   (cd "$w/openssh" && export CPPFLAGS="-DHAVE_ATTRIBUTE__SENTINEL__=1" CC="$bin/$cpu-linux-android$API-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib" STRIP="$bin/llvm-strip" CFLAGS="$hard -fPIE -Wno-deprecated-declarations" LDFLAGS="-pie $link" && \
+    cp "$here/openssh/getrrsetbyname.c" openbsd-compat/ && ac_cv_func_bzero=yes ac_cv_have_decl_bzero=yes \
     ./configure --host="$cpu-linux-android" --prefix=/nowhere --sysconfdir=/nowhere/etc --with-ssl-dir="$w/ssl" --without-zlib --with-sandbox=no --without-pam --without-shadow \
       --disable-security-key --disable-strip --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-libutil --disable-pututline --disable-pututxline \
       > configure.log 2>&1 || { tail -40 configure.log; echo "--- config.log"; grep -B2 -A12 "error:" config.log | tail -60; exit 1; }
+    sed -i "s#^CFLAGS=#CFLAGS=-include $here/openssh/android.h #" Makefile openbsd-compat/Makefile
     make -k -j"$(nproc)" ssh > make.log 2>&1 || { grep -vE "^/usr.*clang |warning: .*deprecated" make.log | grep -B14 -A8 -E "error:|undefined" | cut -c1-220 | head -120; exit 1; }
     "$STRIP" -o "$out/ssh" ssh)
   cp "$w/openssh/LICENCE" "$out/licenses/openssh.txt"
