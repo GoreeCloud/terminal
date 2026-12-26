@@ -10,8 +10,8 @@ static int done, bad;
 static void result_is(const terminalcore_blocks *b, int64_t at, const char *want) {
     codi_text r;
     if (terminalcore_blocks_result(b, at, &r, NULL) != CODI_OK) { OK(0, want); return; }
-    if (r.len != strlen(want) || memcmp(r.data, want, r.len)) printf("  got '%.*s'\n", (int)r.len, r.data);
-    OK(r.len == strlen(want) && !memcmp(r.data, want, r.len), want);
+    if ((size_t)r.len != strlen(want) || memcmp(r.data, want, r.len)) printf("  got '%.*s'\n", (int)r.len, r.data);
+    OK((size_t)r.len == strlen(want) && !memcmp(r.data, want, r.len), want);
     terminalcore_text_free(&r);
 }
 /* want: "" for no risk, or how the reason starts. ask: whether the person is asked first. */
@@ -21,7 +21,7 @@ static void paste(const char *text, const char *want, bool ask) {
     terminalcore_paste_risks(p, &n, NULL); terminalcore_paste_ask(p, &a, NULL);
     if (*want) {
         OK(n > 0, text);
-        if (n > 0 && terminalcore_paste_risk(p, 0, &why, NULL) == CODI_OK) { OK(why.len >= strlen(want) && !memcmp(why.data, want, strlen(want)), want); terminalcore_text_free(&why); }
+        if (n > 0 && terminalcore_paste_risk(p, 0, &why, NULL) == CODI_OK) { OK((size_t)why.len >= strlen(want) && !memcmp(why.data, want, strlen(want)), want); terminalcore_text_free(&why); }
     } else OK(n == 0, text);
     OK(a == ask, text);
     terminalcore_paste_free(p);
@@ -42,7 +42,7 @@ int main(void) {
     terminalcore_blocks_size(b, &n, NULL); OK(n == 3, "still three after 100000 commands");
     terminalcore_blocks_free(b);
     struct { int64_t ms; const char *want; } t[] = { {-5, "0.0 s"}, {0, "0.0 s"}, {149, "0.1 s"}, {150, "0.2 s"}, {9949, "9.9 s"}, {9950, "10 s"}, {41000, "41 s"}, {59499, "59 s"}, {59500, "1 min 0 s"}, {185000, "3 min 5 s"}, {8040000, "2 h 14 min"} };
-    for (size_t i = 0; i < sizeof t / sizeof *t; i++) { codi_text r; terminalcore_lasted(t[i].ms, &r, NULL); OK(r.len == strlen(t[i].want) && !memcmp(r.data, t[i].want, r.len), t[i].want); terminalcore_text_free(&r); }
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) { codi_text r; terminalcore_lasted(t[i].ms, &r, NULL); OK((size_t)r.len == strlen(t[i].want) && !memcmp(r.data, t[i].want, r.len), t[i].want); terminalcore_text_free(&r); }
 
     paste("", "", 0); paste("ls -la", "", 0); paste("ls -la\n", "", 0); paste("cd /srv\nls", "", 1);
     paste("sudo rm -rf old-builds", "Deletes a folder", 1); paste("/usr/bin/rm -fr x", "Deletes a folder", 1); paste("\\rm -r x", "Deletes a folder", 1);

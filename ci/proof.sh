@@ -1,0 +1,77 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Run the engine proof on one Android device, against a disposable SSH server on this computer.
+#
+#   ci/proof.sh app.apk test.apk               on an emulator
+#   ci/proof.sh app.apk test.apk --phone       on a real phone that is connected by USB
+#
+# With --phone, the server runs in a container, so the phone's test key opens nothing on this computer. The app has no
+# launcher entry, and it is removed afterwards with its key. Set ANDROID_SERIAL if there is more than one device.
+# ONLY=SpeedTest#picture runs one test. PICTURES=folder saves a picture of the session screen.
+set -euo pipefail
+app=$1 test=$2 phone=no; [ "${3:-}" = --phone ] && phone=yes
+id=com.goreecloud.terminal.proof all=com.goreecloud.terminal
+work=$(mktemp -d); box=
+[ "$(adb get-state)" = device ]
+emulator=$(adb shell getprop ro.boot.qemu | tr -d '\r')
+if [ "$phone" = yes ] && [ "$emulator" = 1 ]; then echo "this is an emulator, not a phone" >&2; exit 1; fi
+if [ "$phone" = no ] && [ "$emulator" != 1 ]; then echo "this is a real phone: use --phone" >&2; exit 1; fi
+had=$(adb shell pm list packages "$id" | tr -d '\r')
+[ -z "$had" ] || { echo "the test app is there already; another test may be running" >&2; exit 1; }
+port=$((20000 + RANDOM % 20000))
+finish() {
+  adb logcat -d -s GCPROOF:I -v raw 2>/dev/null | grep -v '^-----' > "$work/report" || true
+  echo "=== report"; sort -u "$work/report" || true
+  adb uninstall "$id.test" > /dev/null 2>&1 || true; adb uninstall "$id" > /dev/null 2>&1 || true
+  [ "$phone" = yes ] && adb reverse --remove "tcp:$port" 2>/dev/null || true
+  [ -n "$box" ] && docker rm -f "$box" > /dev/null 2>&1 || true
+  [ -s "$work/sshd.pid" ] && kill "$(cat "$work/sshd.pid")" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap finish EXIT
+
+# The server: a key of its own, no passwords, no forwarding, and only reachable from this computer.
+ssh-keygen -q -t ed25519 -N '' -f "$work/host"; : > "$work/allowed"; chmod 600 "$work/allowed"
+rules="PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowTcpForwarding no
+AllowAgentForwarding no
+X11Forwarding no
+PermitUserEnvironment no
+PrintMotd no"
+if [ "$phone" = yes ]; then
+  user=tester box="gc-terminal-proof-$port"
+  docker run -d --rm --name "$box" --memory 256m --pids-limit 200 --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN --cap-add AUDIT_WRITE --security-opt no-new-privileges \
+    -p "127.0.0.1:$port:22" "${SERVER_IMAGE:-alpine:3.23}" sh -c 'apk add -q openssh-server && adduser -D tester && sed -i "s/^tester:!/tester:*/" /etc/shadow && while [ ! -f /go ]; do sleep 0.2; done; exec /usr/sbin/sshd -D -e -f /sshd_config' > /dev/null
+  printf '%s\nPort 22\nHostKey /host\nAuthorizedKeysFile /allowed\nStrictModes no\nAllowUsers tester\n' "$rules" > "$work/sshd_config"
+  give() { docker cp -q "$work/allowed" "$box:/allowed"; docker exec "$box" sh -c 'chmod 644 /allowed'; }
+  for f in host sshd_config; do docker cp -q "$work/$f" "$box:/$f"; done
+  give; docker exec "$box" sh -c 'chown root /host /sshd_config; chmod 600 /host; touch /go'
+  adb reverse "tcp:$port" "tcp:$port" > /dev/null; host=127.0.0.1
+else
+  user=$(id -un) host=10.0.2.2
+  printf '%s\nPort %s\nListenAddress 127.0.0.1\nHostKey %s\nAuthorizedKeysFile %s\nPidFile %s\nUsePAM no\nStrictModes no\nAllowUsers %s\n' "$rules" "$port" "$work/host" "$work/allowed" "$work/sshd.pid" "$user" > "$work/sshd_config"
+  give() { :; }
+  /usr/sbin/sshd -f "$work/sshd_config" -E "$work/sshd.log"
+fi
+for _ in $(seq 60); do ssh-keyscan -p "$port" -t ed25519 127.0.0.1 2>/dev/null | grep -q ssh-ed25519 && break; sleep 1; done
+hostkey=$(cut -d' ' -f2 "$work/host.pub")
+
+adb logcat -c || true
+adb install -r -t "$app" > /dev/null; adb install -r -t "$test" > /dev/null
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell am instrument -w -r -e class "$all.SshTest#key" "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out"
+sed -n 's/^INSTRUMENTATION_STATUS: publickey=//p' "$work/out" > "$work/allowed"
+grep -q '^ecdsa-sha2-nistp256 ' "$work/allowed" || { cat "$work/out"; echo "the device made no key" >&2; exit 1; }
+give
+
+if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
+( [ -n "${PICTURES:-}" ] || exit 0; mkdir -p "$PICTURES"
+  for _ in $(seq 900); do
+    if adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*ProofActivity" && [ "$(adb shell getprop debug.gcproof 2>/dev/null | tr -d '\r')" != x ]; then adb exec-out screencap -p > "$PICTURES/now.png" && mv "$PICTURES/now.png" "$PICTURES/session.png"; fi; sleep 1; done ) & shots=$!
+adb shell am instrument -w -r -e class "$what" -e host "$host" -e port "$port" -e user "$user" -e hostkey "$hostkey" -e phone "$phone" -e pictures "$([ -n "${PICTURES:-}" ] && echo yes || echo no)" -e hold "${HOLD:-3000}" \
+  "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out" || true
+kill $shots 2>/dev/null || true
+grep -E '^(OK|Tests run|FAILURES|INSTRUMENTATION_STATUS: stack)' "$work/out" | cut -c1-600 || true
+grep -q '^OK (' "$work/out" || { grep -vE '^INSTRUMENTATION_STATUS(_CODE)?: ?(1|0|class|current|id|numtests|test|stream)' "$work/out" | tail -60; tail -20 "$work/sshd.log" 2>/dev/null; adb logcat -d -t 200 -s AndroidRuntime:E DEBUG:F libc:F | tail -40; exit 1; }

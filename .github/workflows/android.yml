@@ -2,7 +2,7 @@ name: Android
 on:
   pull_request:
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -40,3 +40,43 @@ jobs:
       - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build ${{ matrix.abi }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: "engines-${{ matrix.abi }}", path: engines/out, retention-days: 7 }
+  app:
+    needs: [core, engines]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with: { pattern: "engines-*", merge-multiple: true, path: engines/out }
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with: { name: core, path: core/out }
+      - run: grep -E '^[A-Z]' engines/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with: { gradle-version: "9.5.0" }
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" "platforms;android-37.1" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null'
+      - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - run: gradle --no-daemon :app:assembleRelease
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: apk, path: "app/build/outputs/apk/**/*.apk", retention-days: 7 }
+      - name: Start Android
+        env: { ANDROID_AVD_HOME: "${{ runner.temp }}/avd", IMAGE: "system-images;android-36;google_apis_ps16k;x86_64" }
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"; echo no | "$tools/avdmanager" create avd -n proof -k "$IMAGE" -d pixel_6 > /dev/null
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/proof.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proof -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: Run the proof against a disposable server
+        run: |
+          sudo apt-get install -y openssh-server > /dev/null; sudo mkdir -p /run/sshd
+          PICTURES="$RUNNER_TEMP/pictures" ci/proof.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: pictures, path: "${{ runner.temp }}/pictures", if-no-files-found: ignore, retention-days: 7 }

@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.goreecloud.terminal.ssh
+
+import android.content.Context
+import com.goreecloud.terminal.engine.Program
+import java.io.File
+
+/** Where a connection goes. */
+data class Computer(val host: String, val port: Int, val user: String) {
+    init {
+        // These become words in a settings file and on a command line, so only what a name can hold is let through.
+        require(host.isNotEmpty() && host.length < 254 && host.matches(Regex("[A-Za-z0-9_:%][A-Za-z0-9._:%-]*"))) { "this is not the name or address of a computer" }
+        require(user.isNotEmpty() && user.length < 65 && user.matches(Regex("[A-Za-z0-9_][A-Za-z0-9._@\\\\-]*"))) { "this is not a user name" }
+        require(port in 1..65535) { "a port is a number from 1 to 65535" }
+    }
+}
+
+/** Starts the OpenSSH client that is part of this app. */
+class Ssh(context: Context) {
+    // Android only runs programs that were installed with the app, and those are named like libraries.
+    private val program = File(context.applicationInfo.nativeLibraryDir, "libssh_client.so")
+    private val home = File(context.noBackupFilesDir, "ssh").apply { mkdirs() }
+    /** Host keys that the person has accepted, in OpenSSH's own format. */
+    val knownHosts = File(home, "known_hosts").apply { if (!exists()) createNewFile() }
+    fun socket(name: String) = File(home, "agent-$name")
+
+    fun version(): String = ProcessBuilder(program.path, "-V").redirectErrorStream(true).start().run { inputStream.bufferedReader().readText().trim().also { waitFor() } }
+
+    /**
+     * Opens a session. An unknown or changed computer is refused, because the app asks about it before it comes here.
+     * With [command], the server runs that instead of a shell.
+     */
+    fun connect(to: Computer, agent: File, cols: Int, rows: Int, command: String? = null): Program {
+        val settings = File(home, "config").apply { writeText(settings(agent)) }
+        val argv = mutableListOf(program.path, "-F", settings.path, "-p", to.port.toString(), "-l", to.user, "-tt", "--", to.host)
+        if (command != null) argv += command
+        return Program.start(argv, mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8", "HOME" to home.path, "PATH" to "/system/bin", "SHELL" to "/system/bin/sh"), cols, rows)
+    }
+    internal fun settings(agent: File) = """
+        Host *
+        StrictHostKeyChecking yes
+        UserKnownHostsFile ${quoted(knownHosts)}
+        GlobalKnownHostsFile none
+        UpdateHostKeys no
+        VerifyHostKeyDNS no
+        IdentityAgent ${quoted(agent)}
+        IdentityFile none
+        PreferredAuthentications publickey
+        PasswordAuthentication no
+        KbdInteractiveAuthentication no
+        ForwardAgent no
+        ForwardX11 no
+        PermitLocalCommand no
+        ControlMaster no
+        EscapeChar none
+        ConnectTimeout 15
+        ServerAliveInterval 15
+        ServerAliveCountMax 4
+        TCPKeepAlive yes
+        LogLevel ERROR
+    """.trimIndent() + "\n"
+    private fun quoted(f: File): String { require('"' !in f.path && '\n' !in f.path); return "\"${f.path.replace("%", "%%")}\"" }
+}

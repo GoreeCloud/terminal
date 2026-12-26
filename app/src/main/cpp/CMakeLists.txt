@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.22.1)
+project(terminal C CXX)
+set(ENGINES ${CMAKE_CURRENT_SOURCE_DIR}/../../../../engines/out/${ANDROID_ABI})
+if(NOT EXISTS ${ENGINES}/libghostty-vt.a)
+  message(FATAL_ERROR "Build the engines first: engines/build.sh")
+endif()
+add_library(ghostty-vt STATIC IMPORTED)
+set_target_properties(ghostty-vt PROPERTIES IMPORTED_LOCATION ${ENGINES}/libghostty-vt.a INTERFACE_INCLUDE_DIRECTORIES ${ENGINES}/include INTERFACE_COMPILE_DEFINITIONS GHOSTTY_STATIC)
+add_library(gcterminal SHARED engine.c)
+target_compile_options(gcterminal PRIVATE -std=c17 -Wall -Wextra -Werror -fvisibility=hidden -fstack-protector-strong -D_FORTIFY_SOURCE=3)
+target_link_libraries(gcterminal PRIVATE ghostty-vt)
+target_link_options(gcterminal PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,relro -Wl,-z,now -Wl,--gc-sections -Wl,--exclude-libs,ALL)
