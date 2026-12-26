@@ -13,8 +13,8 @@ import com.goreecloud.terminal.ui.TerminalView
 /** Shows a session that a test has started. Nothing else can open it. */
 class ProofActivity : ComponentActivity() {
     lateinit var view: TerminalView
-    override fun onCreate(saved: Bundle?) {
-        super.onCreate(saved)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         val s = show ?: return finish()
         enableEdgeToEdge()
         // A test can run while the phone lies locked on a desk. It only ever shows its own text.

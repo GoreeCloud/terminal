@@ -18,7 +18,7 @@ jobs:
       - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
       # The core in Codi: tested on this computer first, then built for Android.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: codi
         with: { path: codi/target/release/codi, key: "codi-${{ env.CODI_COMMIT }}" }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -27,17 +27,23 @@ jobs:
       - if: steps.codi.outputs.cache-hit != 'true'
         run: cargo build --release --locked
         working-directory: codi
+      - if: steps.codi.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: codi/target/release/codi, key: "${{ steps.codi.outputs.cache-primary-key }}" }
       - name: Test the core on this computer
         run: core/test.sh codi/target/release/codi
       - name: Build the core for Android
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" codi/target/release/codi build core/terminalcore.codi --library --target android --kotlin com.goreecloud.terminal.core -o core/out
       # The engines only change when their versions or their build change, so a finished build is kept.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: engines
         with: { path: engines/out, key: "engines-${{ hashFiles('engines/build.sh', 'engines/versions.txt', 'engines/openssh/**') }}" }
       - if: steps.engines.outputs.cache-hit != 'true'
         name: Build the engines from source
         run: engines/build.sh fetch && for abi in arm64-v8a x86_64; do ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build $abi; done
+      - if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: engines/out, key: "${{ steps.engines.outputs.cache-primary-key }}" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: engines, path: engines/out, retention-days: 7 }
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
