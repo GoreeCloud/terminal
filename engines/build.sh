@@ -77,13 +77,13 @@ build() {
 check() {
   local abi=$1 bin=$2 out=$3 machine
   case $abi in arm64-v8a) machine=AArch64 ;; *) machine=X86-64 ;; esac
-  "$bin/llvm-readelf" -h "$out/ssh" | grep -q "$machine" || { echo "ssh is for another processor" >&2; exit 1; }
-  "$bin/llvm-readelf" -h "$out/ssh" | grep -q "DYN" || { echo "ssh is not position independent" >&2; exit 1; }
+  "$bin/llvm-readelf" -h "$out/ssh" | grep > /dev/null "$machine" || { echo "ssh is for another processor" >&2; exit 1; }
+  "$bin/llvm-readelf" -h "$out/ssh" | grep > /dev/null "DYN" || { echo "ssh is not position independent" >&2; exit 1; }
   if "$bin/llvm-readelf" -lW "$out/ssh" | awk '$1=="LOAD"{print $NF}' | grep -qv "0x4000"; then echo "ssh does not fit memory pages of 16 KB" >&2; exit 1; fi
-  "$bin/llvm-readelf" -d "$out/ssh" | grep -q "BIND_NOW\|FLAGS.*NOW" || { echo "ssh has no full RELRO" >&2; exit 1; }
+  "$bin/llvm-readelf" -d "$out/ssh" | grep > /dev/null "BIND_NOW\|FLAGS.*NOW" || { echo "ssh has no full RELRO" >&2; exit 1; }
   local needs; needs=$("$bin/llvm-readelf" -d "$out/ssh" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')
   for n in $needs; do case $n in libc.so|libdl.so|libm.so|liblog.so) ;; *) echo "ssh needs $n, which not every Android has" >&2; exit 1 ;; esac; done
-  "$bin/llvm-strings" -n 8 "$out/ssh" | grep -m1 "OpenSSH_"
+  "$bin/llvm-strings" -n 8 "$out/ssh" | grep "^OpenSSH_$OPENSSH" || { echo "this is not OpenSSH $OPENSSH" >&2; exit 1; }
   (cd "$out" && sha256sum ssh libghostty-vt.a | tee SHA256SUMS)
 }
 
