@@ -8,6 +8,7 @@ import com.goreecloud.terminal.files.Mistake.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,8 +38,9 @@ class CheckTest {
     }
     @Test fun hostileFiles() {
         // Thousands of levels, and ten lines that stand for billions of values.
-        yaml("[".repeat(100_000)); yaml("- ".repeat(50_000)); yaml("a: &a [x,x,x,x,x,x,x,x,x]\n" + ('b'..'j').joinToString("") { "$it: &$it [" + List(9) { _ -> "*" + (it - 1) }.joinToString(",") + "]\n" })
+        assertNotNull(yaml("[".repeat(100_000))); Check.look("a.json", "[".repeat(100_000)); yaml("- ".repeat(50_000)); yaml("a: &a [x,x,x,x,x,x,x,x,x]\n" + ('b'..'j').joinToString("") { "$it: &$it [" + List(9) { _ -> "*" + (it - 1) }.joinToString(",") + "]\n" })
         val big = (1..30_000).joinToString("\n") { "key$it:\n  value: $it" }; val t = System.nanoTime(); assertNull(yaml(big)); report("yaml of 60000 lines: ${(System.nanoTime() - t) / 1_000_000} ms")
+        val u = System.nanoTime(); assertNotNull(yaml("$big\n   x: 1\n y: 2")); assertTrue("a mistake in a large file is found quickly", System.nanoTime() - u < 20_000_000_000L)
     }
     @Test fun json() {
         fun j(t: String) = Check.look("a.json", t)

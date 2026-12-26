@@ -5,6 +5,9 @@ import android.util.JsonReader
 import android.util.JsonToken
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.api.lowlevel.Compose
+import org.snakeyaml.engine.v2.api.lowlevel.Parse
+import org.snakeyaml.engine.v2.events.CollectionEndEvent
+import org.snakeyaml.engine.v2.events.CollectionStartEvent
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException
 import org.snakeyaml.engine.v2.nodes.CollectionNode
@@ -43,18 +46,19 @@ object Check {
             return Mistake(i + 1, Mistake.Kind.TAB, fixed = f.joinToString("\n").takeIf { failure(it) == null })
         }
         if ("quoted scalar" in e.said) return Mistake(e.began ?: at, Mistake.Kind.QUOTE)
-        shifted(lines, at)?.let { return it }
         // name:value needs a space after the colon.
-        for (i in listOf(at - 1, at - 2).filter { it in lines.indices }) {
+        if (text.length <= MENDABLE) for (i in listOf(at - 1, at - 2).filter { it in lines.indices }) {
             val m = Regex("^(\\s*(?:- +)?[A-Za-z0-9_.-]+):(?=[^\\s:/])").find(lines[i]) ?: continue
             val f = lines.toMutableList().also { it[i] = m.groupValues[1] + ": " + lines[i].substring(m.range.last + 1) }.joinToString("\n")
             if (failure(f) == null) return Mistake(i + 1, Mistake.Kind.COLON, fixed = f)
         }
+        shifted(lines, at)?.let { return it }
         if ("flow" in e.said) return Mistake(e.began ?: at, Mistake.Kind.BRACKET)
         return Mistake(at, Mistake.Kind.OTHER, e.problem)
     }
     /** Tries to move one line near the mistake to where other lines start. Only a move after which the file can be read counts, and the smallest one wins. */
     private fun shifted(lines: List<String>, at: Int): Mistake? {
+        if (lines.sumOf { it.length + 1 } > MENDABLE) return null
         fun front(l: String) = l.length - l.trimStart(' ').length
         val near = (at - 1 downTo maxOf(0, at - 8)).filter { lines[it].isNotBlank() && !lines[it].trimStart().startsWith("#") }.take(4)
         val places = lines.filter { it.isNotBlank() }.map(::front).toSortedSet(); val step = step(lines)
@@ -74,10 +78,22 @@ object Check {
         return if (fronts.count { it % 4 == 0 } == fronts.size && fronts.isNotEmpty()) 4 else 2
     }
     private class Failure(val at: Int?, val began: Int?, val said: String, val problem: String)
-    private fun failure(text: String): Failure? = try { for (n in Compose(rules).composeAllFromString(text)) n.tag; null }
+    private fun failure(text: String): Failure? = try { deep(text) ?: run { for (n in Compose(rules).composeAllFromString(text)) n.tag; null } }
         catch (e: MarkedYamlEngineException) { Failure(e.problemMark.map { it.line + 1 }.orElse(null), e.contextMark.map { it.line + 1 }.orElse(null), "${e.context} ${e.problem}", e.problem ?: "") }
         catch (e: YamlEngineException) { Failure(null, null, e.message ?: "", e.message ?: "") }
-        catch (e: StackOverflowError) { Failure(null, null, "", "too many levels") }
+
+    /** The parser goes one call deeper for each level. A file made to do harm could end the app that way, so the levels are counted first. */
+    private fun deep(text: String): Failure? {
+        var level = 0
+        for (e in Parse(rules).parseString(text)) when (e) {
+            is CollectionStartEvent -> if (++level > LEVELS) return Failure(e.startMark.map { it.line + 1 }.orElse(null), null, "", "too many levels")
+            is CollectionEndEvent -> level--
+        }
+        return null
+    }
+    private const val LEVELS = 100
+    /** Looking for a way to mend a file reads it many times. In a larger one, the mistake is only named. */
+    private const val MENDABLE = 200_000
 
     /** The same name twice in one group. Many programs then quietly use only one of them. */
     private fun twice(text: String): Mistake? {
@@ -94,7 +110,7 @@ object Check {
             } else if (n is CollectionNode<*>) for (c in n.value) if (c is Node) look(c)?.let { return it }
             return null
         }
-        return try { Compose(rules).composeAllFromString(text).firstNotNullOfOrNull(::look) } catch (e: YamlEngineException) { null } catch (e: StackOverflowError) { null }
+        return try { Compose(rules).composeAllFromString(text).firstNotNullOfOrNull(::look) } catch (e: YamlEngineException) { null }
     }
     private fun json(text: String): Mistake? {
         if (text.isBlank()) return null
