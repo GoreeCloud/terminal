@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - run: grep -E '^[A-Z]' engines/versions.env >> "$GITHUB_ENV"
+      - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { repository: GoreeCloud/codi, ref: "${{ env.CODI_COMMIT }}", path: codi, persist-credentials: false }
       - run: cargo build --release --locked
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - run: grep -E '^[A-Z]' engines/versions.env >> "$GITHUB_ENV"
+      - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
       - run: engines/build.sh fetch
       - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build ${{ matrix.abi }}
@@ -51,7 +51,7 @@ jobs:
         with: { pattern: "engines-*", merge-multiple: true, path: engines/out }
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with: { name: core, path: core/out }
-      - run: grep -E '^[A-Z]' engines/versions.env >> "$GITHUB_ENV"
+      - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c

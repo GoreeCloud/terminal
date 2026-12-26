@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every outside part that is built into the app, and the tools that build it. docs/ENGINES.md says how each was checked.
+# Change a version here, then its checksum, then the record in docs/ENGINES.md, in one pull request.
+
+GHOSTTY_VT=1.1.0
+GHOSTTY_VT_SHA256=e6bc7f1299b57c74c61fbf8d8a05cc102974d0a848731dae568bb7a362eee570
+GHOSTTY_VT_DEPS_SHA256=a4165a3ad16193a0740eb77d1b1379d43cfd90f42d42a89bf74ce21794eb5ac8
+
+OPENSSH=10.6p2
+OPENSSH_SHA256=9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+
+OPENSSL=3.5.10
+OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+
+# Only used to build. Nothing of it is in the app.
+ZIG=0.17.1
+ZIG_SHA256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+NDK=28.2.13676358
+CODI_COMMIT=f9b9a7aba583ac938e039687cb5cc87eca9b02e3
+
+# The oldest Android that the app is built for: Android 10.
+API=29

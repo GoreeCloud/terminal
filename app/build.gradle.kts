@@ -3,7 +3,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val pins = rootProject.file("engines/versions.env").readLines().filter { it.matches(Regex("[A-Z_]+=.*")) }.associate { it.substringBefore("=") to it.substringAfter("=") }
+val pins = rootProject.file("engines/versions.txt").readLines().filter { it.matches(Regex("[A-Z_]+=.*")) }.associate { it.substringBefore("=") to it.substringAfter("=") }
 android {
     namespace = "com.goreecloud.terminal"
     compileSdk { version = release(37) { minorApiLevel = 1 } }

@@ -9,7 +9,7 @@
 # Needs ANDROID_NDK_HOME. Results go to engines/out/<processor>/.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-. "$here/versions.env"
+. "$here/versions.txt"
 work=${ENGINES_WORK:-$here/work}
 mkdir -p "$work/get"
 
