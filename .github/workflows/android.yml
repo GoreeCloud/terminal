@@ -9,56 +9,44 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  core:
+  android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
       - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
+      # The core in Codi: tested on this computer first, then built for Android.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: codi
+        with: { path: codi/target/release/codi, key: "codi-${{ env.CODI_COMMIT }}" }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { repository: GoreeCloud/codi, ref: "${{ env.CODI_COMMIT }}", path: codi, persist-credentials: false }
-      - run: cargo build --release --locked
+        if: steps.codi.outputs.cache-hit != 'true'
+        with: { repository: GoreeCloud/codi, ref: "${{ env.CODI_COMMIT }}", path: codi, clean: false, persist-credentials: false }
+      - if: steps.codi.outputs.cache-hit != 'true'
+        run: cargo build --release --locked
         working-directory: codi
       - name: Test the core on this computer
         run: core/test.sh codi/target/release/codi
-      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
       - name: Build the core for Android
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" codi/target/release/codi build core/terminalcore.codi --library --target android --kotlin com.goreecloud.terminal.core -o core/out
+      # The engines only change when their versions or their build change, so a finished build is kept.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: engines
+        with: { path: engines/out, key: "engines-${{ hashFiles('engines/build.sh', 'engines/versions.txt', 'engines/openssh/**') }}" }
+      - if: steps.engines.outputs.cache-hit != 'true'
+        name: Build the engines from source
+        run: engines/build.sh fetch && for abi in arm64-v8a x86_64; do ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build $abi; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: { name: core, path: core/out, retention-days: 7 }
-  engines:
-    strategy: { fail-fast: false, matrix: { abi: [arm64-v8a, x86_64] } }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { persist-credentials: false }
-      - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
-      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
-      - run: engines/build.sh fetch
-      - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build ${{ matrix.abi }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with: { name: "engines-${{ matrix.abi }}", path: engines/out, retention-days: 7 }
-  app:
-    needs: [core, engines]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with: { pattern: "engines-*", merge-multiple: true, path: engines/out }
-      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
-        with: { name: core, path: core/out }
-      - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
+        with: { name: engines, path: engines/out, retention-days: 7 }
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with: { gradle-version: "9.5.0" }
-      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" "platforms;android-37.1" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null'
-      - run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-      - run: gradle --no-daemon :app:assembleRelease
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null'
+      - run: gradle :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: gradle :app:lintDebug :app:assembleRelease
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: apk, path: "app/build/outputs/apk/**/*.apk", retention-days: 7 }
       - name: Start Android
