@@ -8,6 +8,7 @@
 # With --phone, the server runs in a container, so the phone's test key opens nothing on this computer. The app has no
 # launcher entry, and it is removed afterwards with its key. Set ANDROID_SERIAL if there is more than one device.
 # ONLY=SpeedTest#picture runs one test. PICTURES=folder saves a picture of the session screen.
+# MINUTES_OFF=60 then holds a session for 60 minutes with the screen off, and lets Android believe that it is not charging.
 set -euo pipefail
 app=$1 test=$2 phone=no; [ "${3:-}" = --phone ] && phone=yes
 id=com.goreecloud.terminal.proof all=com.goreecloud.terminal
@@ -20,7 +21,8 @@ had=$(adb shell pm list packages "$id" | tr -d '\r')
 [ -z "$had" ] || { echo "the test app is there already; another test may be running" >&2; exit 1; }
 port=$((20000 + RANDOM % 20000))
 finish() {
-  adb logcat -d -s GCPROOF:I -v raw 2>/dev/null | grep -v '^-----' > "$work/report" || true
+  [ -n "${MINUTES_OFF:-}" ] && adb shell dumpsys battery reset || true
+  adb logcat -d -s GCPROOF:I GCHOLD:I -v raw 2>/dev/null | grep -v '^-----' > "$work/report" || true
   echo "=== report"; sort -u "$work/report" || true
   adb uninstall "$id.test" > /dev/null 2>&1 || true; adb uninstall "$id" > /dev/null 2>&1 || true
   [ "$phone" = yes ] && adb reverse --remove "tcp:$port" 2>/dev/null || true
@@ -75,3 +77,10 @@ adb shell am instrument -w -r -e class "$what" -e host "$host" -e port "$port" -
 kill $shots 2>/dev/null || true
 grep -E '^(OK|Tests run|FAILURES|INSTRUMENTATION_STATUS: stack)' "$work/out" | cut -c1-600 || true
 grep -q '^OK (' "$work/out" || { grep -vE '^INSTRUMENTATION_STATUS(_CODE)?: ?(1|0|class|current|id|numtests|test|stream)' "$work/out" | tail -60; tail -20 "$work/sshd.log" 2>/dev/null; adb logcat -d -t 200 -s AndroidRuntime:E DEBUG:F libc:F | tail -40; exit 1; }
+
+if [ -n "${MINUTES_OFF:-}" ]; then
+  adb shell dumpsys battery unplug; adb shell input keyevent KEYCODE_SLEEP
+  adb shell am start-foreground-service -n "$id/$all.HoldService" --es host "$host" --es port "$port" --es user "$user" --es minutes "$MINUTES_OFF" > /dev/null
+  for _ in $(seq $((MINUTES_OFF * 2 + 6))); do sleep 30; adb logcat -d -s GCHOLD:I -v raw | grep -q "^result=" && break; done
+  adb logcat -d -s GCHOLD:I -v raw | grep "^result=survived" > /dev/null || { echo "the session did not survive" >&2; exit 1; }
+fi
