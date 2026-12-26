@@ -42,7 +42,8 @@ AllowTcpForwarding no
 AllowAgentForwarding no
 X11Forwarding no
 PermitUserEnvironment no
-PrintMotd no"
+PrintMotd no
+Subsystem sftp internal-sftp"
 if [ "$phone" = yes ]; then
   user=tester box="gc-terminal-proof-$port"
   docker run -d --rm --name "$box" --memory 256m --pids-limit 200 --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN --cap-add AUDIT_WRITE --security-opt no-new-privileges \
@@ -68,7 +69,7 @@ sed -n 's/^INSTRUMENTATION_STATUS: publickey=//p' "$work/out" > "$work/allowed"
 grep -q '^ecdsa-sha2-nistp256 ' "$work/allowed" || { cat "$work/out"; echo "the device made no key" >&2; exit 1; }
 give
 
-if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
+if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
 ( [ -n "${PICTURES:-}" ] || exit 0; mkdir -p "$PICTURES"
   for _ in $(seq 900); do
     if adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*ProofActivity" && [ "$(adb shell getprop debug.gcproof 2>/dev/null | tr -d '\r')" != x ]; then adb exec-out screencap -p > "$PICTURES/now.png" && mv "$PICTURES/now.png" "$PICTURES/session.png"; fi; sleep 1; done ) & shots=$!

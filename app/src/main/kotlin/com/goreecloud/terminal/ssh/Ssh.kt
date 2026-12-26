@@ -3,6 +3,7 @@ package com.goreecloud.terminal.ssh
 
 import android.content.Context
 import com.goreecloud.terminal.engine.Program
+import com.goreecloud.terminal.files.Sftp
 import java.io.File
 
 /** Where a connection goes. */
@@ -23,6 +24,7 @@ class Ssh(context: Context) {
     /** Host keys that the person has accepted, in OpenSSH's own format. */
     val knownHosts = File(home, "known_hosts").apply { if (!exists()) createNewFile() }
     fun socket(name: String) = File(home, "agent-$name")
+    private val surroundings = mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8", "HOME" to home.path, "PATH" to "/system/bin", "SHELL" to "/system/bin/sh")
 
     fun version(): String = ProcessBuilder(program.path, "-V").redirectErrorStream(true).start().run { inputStream.bufferedReader().readText().trim().also { waitFor() } }
 
@@ -31,11 +33,31 @@ class Ssh(context: Context) {
      * With [command], the server runs that instead of a shell.
      */
     fun connect(to: Computer, agent: File, cols: Int, rows: Int, command: String? = null): Program {
-        val settings = File(home, "config").apply { writeText(settings(agent)) }
-        val argv = mutableListOf(program.path, "-F", settings.path, "-p", to.port.toString(), "-l", to.user, "-tt", "--", to.host)
+        val argv = mutableListOf(program.path, "-F", written(agent).path, "-p", to.port.toString(), "-l", to.user, "-tt", "--", to.host)
         if (command != null) argv += command
-        return Program.start(argv, mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8", "HOME" to home.path, "PATH" to "/system/bin", "SHELL" to "/system/bin/sh"), cols, rows)
+        return Program.start(argv, surroundings, cols, rows)
     }
+    /** Opens the files of a computer. The same rules hold as for a session. */
+    fun files(to: Computer, agent: File): Sftp =
+        Sftp(start(listOf("-F", written(agent).path, "-T", "-p", to.port.toString(), "-l", to.user, "-s", "--", to.host, "sftp")))
+    /**
+     * Asks a computer for its host key, without signing in and without sending a user name that means anything.
+     * What it says goes into [into]. The answer is what ssh complained about.
+     */
+    internal fun ask(to: Computer, into: File, types: String?): String {
+        val o = mutableListOf("-F", "none", "-T", "-p", to.port.toString(), "-l", "terminal")
+        for (s in listOf("UserKnownHostsFile=${quoted(into)}", "GlobalKnownHostsFile=none", "StrictHostKeyChecking=accept-new", "UpdateHostKeys=no", "HashKnownHosts=no", "VerifyHostKeyDNS=no",
+            "PreferredAuthentications=none", "PubkeyAuthentication=no", "PasswordAuthentication=no", "KbdInteractiveAuthentication=no", "BatchMode=yes", "IdentityAgent=none", "IdentityFile=none",
+            "ConnectTimeout=15", "LogLevel=ERROR") + listOfNotNull(types?.let { "HostKeyAlgorithms=$it" })) { o += "-o"; o += s }
+        val p = start(o + listOf("--", to.host, "exit")); p.outputStream.close()
+        val said = StringBuilder(); val reader = kotlin.concurrent.thread { said.append(p.errorStream.bufferedReader().readText().take(4000)) }
+        if (!p.waitFor(25, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
+        reader.join(2000)
+        return said.toString()
+    }
+    private fun start(args: List<String>): Process = ProcessBuilder(listOf(program.path) + args).apply { environment().clear(); environment().putAll(surroundings) }.start()
+    // Each agent has settings of its own. Otherwise two sessions that start together could use each other's key.
+    private fun written(agent: File) = File(home, agent.name.replaceFirst("agent-", "config-")).apply { writeText(settings(agent)) }
     internal fun settings(agent: File) = """
         Host *
         StrictHostKeyChecking yes
