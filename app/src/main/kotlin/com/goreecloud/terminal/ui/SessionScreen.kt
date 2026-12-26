@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -54,7 +55,7 @@ fun SessionScreen(name: String, state: String, session: Session, onView: (Termin
             BasicText(name, style = TextStyle(Text1, 15.sp, FontWeight.SemiBold))
             BasicText(state, style = TextStyle(Text2, 12.sp))
         }
-        AndroidView({ view }, Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp), update = { if (it.session !== session) it.session = session })
+        AndroidView({ view }, Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp).clipToBounds(), update = { if (it.session !== session) it.session = session })
         Row(Modifier.padding(12.dp, 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Raised).padding(6.dp)) {
             Key("esc", "Escape") { view.press(Keys.ESCAPE) }
             Key("ctrl", "Control", held = ctrl) { view.ctrl = !view.ctrl }

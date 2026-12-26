@@ -63,7 +63,8 @@ class TerminalView(context: Context) : View(context) {
         val began = System.nanoTime()
         val s = session ?: return
         s.draw(frame, marks)
-        c.drawColor(OPAQUE or frame.bg)
+        // Inside its own edges. drawColor would also paint over the bar above it.
+        fill.color = OPAQUE or frame.bg; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
         fill.color = FAILED_BACK
         for (m in marks) if (m.failed) c.drawRoundRect(side / 2, m.row * cellH - 4 * density, width - side / 2, max(m.end, m.row + 1) * cellH + 4 * density, 18 * density, 18 * density, fill)
         for (y in 0 until frame.rows) line(c, y)

@@ -6,7 +6,7 @@
 #   ci/proof.sh app.apk test.apk --phone       on a real phone that is connected by USB
 #
 # With --phone, the server runs in a container, so the phone's test key opens nothing on this computer. The app has no
-# launcher entry, and it is removed afterwards with its key. Set ANDROID_SERIAL if there is more than one device.
+# launcher entry, it is installed for the main user only, and it is removed afterwards with its key. Set ANDROID_SERIAL if there is more than one device.
 # ONLY=SpeedTest#picture runs one test. PICTURES=folder saves a picture of the session screen.
 # MINUTES_OFF=60 then holds a session for 60 minutes with the screen off, and lets Android believe that it is not charging.
 set -euo pipefail
@@ -17,14 +17,15 @@ work=$(mktemp -d); box=
 emulator=$(adb shell getprop ro.boot.qemu | tr -d '\r')
 if [ "$phone" = yes ] && [ "$emulator" = 1 ]; then echo "this is an emulator, not a phone" >&2; exit 1; fi
 if [ "$phone" = no ] && [ "$emulator" != 1 ]; then echo "this is a real phone: use --phone" >&2; exit 1; fi
-had=$(adb shell pm list packages "$id" | tr -d '\r')
+had=$(adb shell pm list packages --user 0 "$id" | tr -d '\r')
 [ -z "$had" ] || { echo "the test app is there already; another test may be running" >&2; exit 1; }
 port=$((20000 + RANDOM % 20000))
+since=$(adb shell date "'+%m-%d %H:%M:%S.000'" | tr -d "\r") # the log of the phone is not emptied, because others may need it
 finish() {
   [ -n "${MINUTES_OFF:-}" ] && adb shell dumpsys battery reset || true
-  adb logcat -d -s GCPROOF:I GCHOLD:I -v raw 2>/dev/null | grep -v '^-----' > "$work/report" || true
+  adb logcat -d -T "$since" -s GCPROOF:I GCHOLD:I -v raw 2>/dev/null | grep -v '^-----' > "$work/report" || true
   echo "=== report"; sort -u "$work/report" || true
-  adb uninstall "$id.test" > /dev/null 2>&1 || true; adb uninstall "$id" > /dev/null 2>&1 || true
+  adb uninstall --user 0 "$id.test" > /dev/null 2>&1 || true; adb uninstall --user 0 "$id" > /dev/null 2>&1 || true
   [ "$phone" = yes ] && adb reverse --remove "tcp:$port" 2>/dev/null || true
   [ -n "$box" ] && docker rm -f "$box" > /dev/null 2>&1 || true
   [ -s "$work/sshd.pid" ] && kill "$(cat "$work/sshd.pid")" 2>/dev/null || true
@@ -60,10 +61,9 @@ fi
 for _ in $(seq 60); do ssh-keyscan -p "$port" -t ed25519 127.0.0.1 2>/dev/null | grep -q ssh-ed25519 && break; sleep 1; done
 hostkey=$(cut -d' ' -f2 "$work/host.pub")
 
-adb logcat -c || true
-adb install -r -t "$app" > /dev/null; adb install -r -t "$test" > /dev/null
+adb install --user 0 -r -t "$app" > /dev/null; adb install --user 0 -r -t "$test" > /dev/null
 adb shell input keyevent KEYCODE_WAKEUP
-adb shell am instrument -w -r -e class "$all.SshTest#key" "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out"
+adb shell am instrument --user 0 -w -r -e class "$all.SshTest#key" "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out"
 sed -n 's/^INSTRUMENTATION_STATUS: publickey=//p' "$work/out" > "$work/allowed"
 grep -q '^ecdsa-sha2-nistp256 ' "$work/allowed" || { cat "$work/out"; echo "the device made no key" >&2; exit 1; }
 give
@@ -72,7 +72,7 @@ if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.EngineTest,$all.S
 ( [ -n "${PICTURES:-}" ] || exit 0; mkdir -p "$PICTURES"
   for _ in $(seq 900); do
     if adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*ProofActivity" && [ "$(adb shell getprop debug.gcproof 2>/dev/null | tr -d '\r')" != x ]; then adb exec-out screencap -p > "$PICTURES/now.png" && mv "$PICTURES/now.png" "$PICTURES/session.png"; fi; sleep 1; done ) & shots=$!
-adb shell am instrument -w -r -e class "$what" -e host "$host" -e port "$port" -e user "$user" -e hostkey "$hostkey" -e phone "$phone" -e pictures "$([ -n "${PICTURES:-}" ] && echo yes || echo no)" -e hold "${HOLD:-3000}" \
+adb shell am instrument --user 0 -w -r -e class "$what" -e host "$host" -e port "$port" -e user "$user" -e hostkey "$hostkey" -e phone "$phone" -e pictures "$([ -n "${PICTURES:-}" ] && echo yes || echo no)" -e hold "${HOLD:-3000}" \
   "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out" || true
 kill $shots 2>/dev/null || true
 grep -E '^(OK|Tests run|FAILURES|INSTRUMENTATION_STATUS: stack)' "$work/out" | cut -c1-600 || true
@@ -80,7 +80,7 @@ grep -q '^OK (' "$work/out" || { grep -vE '^INSTRUMENTATION_STATUS(_CODE)?: ?(1|
 
 if [ -n "${MINUTES_OFF:-}" ]; then
   adb shell dumpsys battery unplug; adb shell input keyevent KEYCODE_SLEEP
-  adb shell am start-foreground-service -n "$id/$all.HoldService" --es host "$host" --es port "$port" --es user "$user" --es minutes "$MINUTES_OFF" > /dev/null
-  for _ in $(seq $((MINUTES_OFF * 2 + 6))); do sleep 30; adb logcat -d -s GCHOLD:I -v raw | grep -q "^result=" && break; done
-  adb logcat -d -s GCHOLD:I -v raw | grep "^result=survived" > /dev/null || { echo "the session did not survive" >&2; exit 1; }
+  adb shell am start-foreground-service --user 0 -n "$id/$all.HoldService" --es host "$host" --es port "$port" --es user "$user" --es minutes "$MINUTES_OFF" > /dev/null
+  for _ in $(seq $((MINUTES_OFF * 2 + 6))); do sleep 30; adb logcat -d -T "$since" -s GCHOLD:I -v raw | grep "^result=" > /dev/null && break; done
+  adb logcat -d -T "$since" -s GCHOLD:I -v raw | grep "^result=survived" > /dev/null || { echo "the session did not survive" >&2; exit 1; }
 fi
