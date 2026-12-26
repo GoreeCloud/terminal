@@ -23,11 +23,13 @@ The layers for Android work together in step 1 of the [roadmap](ROADMAP.md). Eve
 
 | Folder | What it does |
 | --- | --- |
-| `core` | Blocks and paste guard rules in Codi, with a test in C |
+| `core` | In Codi, with a test in C: blocks, paste guard rules, reading addresses and OpenSSH settings, the picture of a server's key, and joining two changes of a file |
 | `engines` | Versions, checksums and the build of libghostty-vt, libcrypto and OpenSSH |
 | `app/src/main/cpp/engine.c` | A thin layer in C. Codi cannot call C yet, and this goes away when it can |
 | `app/.../engine` | A program, its terminal, and a copy of the screen for drawing |
-| `app/.../ssh` | The key in Android Keystore, the agent, and the start of OpenSSH |
+| `app/.../ssh` | The key in Android Keystore, the agent, the start of OpenSSH, and the known computers |
+| `app/.../data` | The list of computers, in Android's own SQLite until the core can keep it |
+| `app/.../files` | SFTP, editing a text file, and checking YAML and JSON |
 | `app/.../ui` | Drawing, typing and touch |
 | `ci/proof.sh` | Runs everything on a device against a throwaway server |
 
@@ -67,6 +69,6 @@ Application ID `com.goreecloud.terminal`, planned and not registered. The lowest
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T18:35:00+00:00 |
+| Last edited | 2026-12-26T23:45:00+00:00 |

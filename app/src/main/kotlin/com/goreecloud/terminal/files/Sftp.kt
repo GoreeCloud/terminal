@@ -26,18 +26,21 @@ class Sftp internal constructor(private val ssh: Process) : Closeable {
     private val out = DataOutputStream(ssh.outputStream.buffered())
     private val input = DataInputStream(ssh.inputStream.buffered())
     private val said = StringBuffer()
+    private val listener: Thread
     private var id = 0
     private val more = HashSet<String>()
 
     init {
-        thread(name = "files", isDaemon = true) { try { ssh.errorStream.bufferedReader().forEachLine { if (said.length < 4000) said.append(it).append('\n') } } catch (_: IOException) {} }
+        listener = thread(name = "files", isDaemon = true) { try { ssh.errorStream.bufferedReader().forEachLine { if (said.length < 4000) said.append(it).append('\n') } } catch (_: IOException) {} }
         try {
             send(1) { writeInt(3) }
             val (type, r) = receive()
             if (type != 2 || r.readInt() < 3) throw IOException("this is not SFTP")
             while (r.available() > 0) { more += r.text(); r.bytes() }
-        } catch (e: IOException) { close(); ssh.waitFor(2, java.util.concurrent.TimeUnit.SECONDS); throw IOException(said.toString().trim().ifEmpty { "the connection ended" }, e) }
+        } catch (e: IOException) { val w = why(); close(); throw IOException(w, e) }
     }
+    /** What ssh said before it ended. It comes on another way than the answers, so it can be a moment late. */
+    private fun why(): String { listener.join(2000); return said.toString().trim().ifEmpty { "the connection ended" } }
 
     class Attributes(val size: Long, val uid: Int, val gid: Int, val mode: Int, val changed: Long) {
         val file get() = mode and 0xF000 == 0x8000
@@ -122,7 +125,7 @@ class Sftp internal constructor(private val ssh: Process) : Closeable {
             if (got == 101) { val code = r.readInt(); val text = if (r.available() >= 4) r.text() else ""; if (code != 0 || want != 101) throw Refused(code, text) }
             else if (got != want) throw IOException("an unexpected answer")
             return r
-        } catch (e: EOFException) { throw IOException(said.toString().trim().ifEmpty { "the connection ended" }, e) }
+        } catch (e: EOFException) { throw IOException(why(), e) }
     }
     private fun DataOutputStream.bytes(b: ByteArray) { writeInt(b.size); write(b) }
     private fun DataOutputStream.text(t: String) = bytes(t.toByteArray())

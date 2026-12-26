@@ -55,9 +55,9 @@ class FilesTest {
         val t = TextFile.open(f, "$d/a.yaml"); there("sed -i 's/0.4.2/0.4.3/' $d/a.yaml")
         val mine = yaml.replace(": en", ": de"); val c = t.save(mine) as Saved.Clash
         assertEquals("nothing was written", yaml.replace("0.4.2", "0.4.3"), String(f.read("$d/a.yaml", 999))); assertEquals(yaml.replace("0.4.2", "0.4.3").replace(": en", ": de"), c.both); assertEquals(5, c.mineAt); assertEquals(3, c.theirsAt)
-        there("echo '# again' >> $d/a.yaml") // It changes once more while the person decides.
+        there("sed -i '1i # again' $d/a.yaml") // It changes once more while the person decides.
         assertTrue("an older answer does not count", t.save(c.both!!, over = c.theirs) is Saved.Clash)
-        val again = t.save(mine) as Saved.Clash; assertEquals(Saved.Done, t.save(again.both!!, over = again.theirs)); assertEquals("de:0.4.3:# again", there("echo $(grep -o 'de$' $d/a.yaml):$(grep -o '0.4.3' $d/a.yaml):$(tail -1 $d/a.yaml)"))
+        val again = t.save(mine) as Saved.Clash; assertEquals(Saved.Done, t.save(again.both!!, over = again.theirs)); assertEquals("de:0.4.3:# again", there("echo $(grep -o 'de$' $d/a.yaml):$(grep -o '0.4.3' $d/a.yaml):$(head -1 $d/a.yaml)"))
         there("sed -i 's/de$/fr/' $d/a.yaml"); assertNull("the same place", (t.save(t.text.replace("de\n", "it\n")) as Saved.Clash).both)
         there("rm $d/a.yaml"); try { t.save("x"); fail("the file is gone") } catch (e: Refused) { assertTrue(e.missing) }
     }

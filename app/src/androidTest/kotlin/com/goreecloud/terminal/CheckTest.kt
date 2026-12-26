@@ -28,6 +28,8 @@ class CheckTest {
         assertEquals("1", m.detail); assertEquals(good, m.fixed)
         val n = wrong(good.replace("      MAX_UPLOAD", "       MAX_UPLOAD"), 9, Kind.INDENT); assertEquals(good, n.fixed)
         val o = wrong(good.replace("    volumes", "   volumes"), 10, Kind.INDENT); assertEquals("-1", o.detail); assertEquals(good, o.fixed)
+        // b could belong to a or to x. Nobody but a person can know, so nothing is offered.
+        val p = wrong("x:\n    a: 1\n  b: 2\n", 3, Kind.INDENT); assertEquals("", p.detail); assertNull(p.fixed)
     }
     @Test fun tabs() { val m = wrong(good.replace("      LANGUAGE", "\t\t\tLANGUAGE"), 8, Kind.TAB); assertEquals(good, m.fixed) }
     @Test fun otherMistakes() {

@@ -22,7 +22,7 @@ import kotlin.math.abs
 
 /** What is wrong in a file, for a person. [line] counts from 1. [fixed] is the whole text without the mistake, if there is a safe way to mend it. */
 class Mistake(val line: Int, val kind: Kind, val detail: String = "", val fixed: String? = null) {
-    /** INDENT: [detail] is how many spaces the line is too far in, or minus how many are missing. TWICE: the name that is there twice. */
+    /** INDENT: [detail] is how many spaces the line is too far in, or minus how many are missing. It is empty if there are several ways to mend it. TWICE: the name that is there twice. */
     enum class Kind { INDENT, TAB, COLON, QUOTE, BRACKET, TWICE, OTHER }
 }
 
@@ -36,7 +36,7 @@ object Check {
     private val rules = LoadSettings.builder().setParseComments(false).setMaxAliasesForCollections(100).setCodePointLimit(TextFile.LIMIT + 1).build()
 
     private fun yaml(text: String): Mistake? {
-        val e = failure(text) ?: return twice(text)
+        val r = read(text); val e = r.failure ?: return twice(r.nodes)
         val lines = text.split("\n")
         val at = (e.at ?: lines.size).coerceIn(1, lines.size)
         // A tab in front of a line is never allowed, and it is hard to see.
@@ -66,11 +66,17 @@ object Check {
         for (i in near) for (p in places + places.map { it + step }) {
             val from = front(lines[i]); if (p == from) continue
             val f = lines.toMutableList().also { it[i] = " ".repeat(p) + lines[i].trimStart(' ') }.joinToString("\n")
-            if (failure(f) == null && twice(f) == null) found += Triple(i, from - p, f)
+            val r = read(f); if (r.failure == null && twice(r.nodes) == null) found += Triple(i, from - p, f)
         }
         // If moving either of two lines would help, the one that is out of step with the file is the wrong one.
-        val best = found.minWithOrNull(compareBy({ abs(it.second) }, { if ((front(lines[it.first]) - it.second) % step == 0) 0 else 1 }, { abs(it.first + 1 - at) })) ?: return null
-        return Mistake(best.first + 1, Mistake.Kind.INDENT, best.second.toString(), best.third)
+        // The same goes for a line that would no longer fit to what stands below it.
+        fun place(x: Triple<Int, Int, String>) = front(lines[x.first]) - x.second
+        fun below(x: Triple<Int, Int, String>) = lines.drop(x.first + 1).firstOrNull { it.isNotBlank() }?.let(::front) ?: 0
+        val order = compareBy<Triple<Int, Int, String>>({ abs(it.second) }, { if (place(it) % step == 0) 0 else 1 }, { if (below(it) <= place(it) || below(it) == place(it) + step) 0 else 1 })
+        val best = found.distinctBy { it.third }.sortedWith(order); val first = best.firstOrNull() ?: return null
+        // Two ways that are equally good mean different things. Then only a person can know which one is meant.
+        if (best.size > 1 && order.compare(first, best[1]) == 0) return Mistake(at, Mistake.Kind.INDENT)
+        return Mistake(first.first + 1, Mistake.Kind.INDENT, first.second.toString(), first.third)
     }
     /** How many spaces one level has in this file. */
     private fun step(lines: List<String>): Int {
@@ -78,9 +84,11 @@ object Check {
         return if (fronts.count { it % 4 == 0 } == fronts.size && fronts.isNotEmpty()) 4 else 2
     }
     private class Failure(val at: Int?, val began: Int?, val said: String, val problem: String)
-    private fun failure(text: String): Failure? = try { deep(text) ?: run { for (n in Compose(rules).composeAllFromString(text)) n.tag; null } }
-        catch (e: MarkedYamlEngineException) { Failure(e.problemMark.map { it.line + 1 }.orElse(null), e.contextMark.map { it.line + 1 }.orElse(null), "${e.context} ${e.problem}", e.problem ?: "") }
-        catch (e: YamlEngineException) { Failure(null, null, e.message ?: "", e.message ?: "") }
+    private class Read(val nodes: List<Node>, val failure: Failure?)
+    private fun failure(text: String) = read(text).failure
+    private fun read(text: String): Read = try { deep(text)?.let { Read(emptyList(), it) } ?: Read(Compose(rules).composeAllFromString(text).toList(), null) }
+        catch (e: MarkedYamlEngineException) { Read(emptyList(), Failure(e.problemMark.map { it.line + 1 }.orElse(null), e.contextMark.map { it.line + 1 }.orElse(null), "${e.context} ${e.problem}", e.problem ?: "")) }
+        catch (e: YamlEngineException) { Read(emptyList(), Failure(null, null, e.message ?: "", e.message ?: "")) }
 
     /** The parser goes one call deeper for each level. A file made to do harm could end the app that way, so the levels are counted first. */
     private fun deep(text: String): Failure? {
@@ -96,7 +104,7 @@ object Check {
     private const val MENDABLE = 200_000
 
     /** The same name twice in one group. Many programs then quietly use only one of them. */
-    private fun twice(text: String): Mistake? {
+    private fun twice(all: List<Node>): Mistake? {
         val seen = IdentityHashMap<Node, Unit>()
         fun look(n: Node): Mistake? {
             if (seen.put(n, Unit) != null) return null
@@ -110,7 +118,7 @@ object Check {
             } else if (n is CollectionNode<*>) for (c in n.value) if (c is Node) look(c)?.let { return it }
             return null
         }
-        return try { Compose(rules).composeAllFromString(text).firstNotNullOfOrNull(::look) } catch (e: YamlEngineException) { null }
+        return all.firstNotNullOfOrNull(::look)
     }
     private fun json(text: String): Mistake? {
         if (text.isBlank()) return null
