@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: Apache-2.0
+// The logic of GoreeCloud Terminal that is the same on every platform: what a command block is, and what pasted
+// text would do. It has no permissions: it can't read files, connect or run anything.
+
+// One command and where its output starts. Rows count from the first line that the session ever printed.
+struct Block { command: Text, row: Int, end: Int, started: Int, ended: Int, exit: Int, state: Int }
+
+// The newest blocks of a session. Older ones are dropped, so a long session can't grow without a limit.
+struct Blocks { list: List[Block], from: Int, limit: Int }
+
+export fn Blocks.new(limit: Int) -> Blocks! {
+    if limit < 1 or limit > 100_000 { fail "a session keeps between 1 and 100000 blocks, not {limit}" }
+    return Blocks { list: [], from: 0, limit: limit }
+}
+// A command starts to run. If the shell never said how the last one ended, that one ends here without a result.
+export fn Blocks.begin(var b: Blocks, command: Text, row: Int, at: Int) {
+    b.close(row, at, 0, 3)
+    if b.list.len - b.from >= b.limit { b.from += 1 }
+    // Dropped blocks are cleared away in one go, so this stays quick.
+    if b.from > b.limit {
+        var kept: List[Block] = []
+        var i = b.from
+        while i < b.list.len { kept.push(b.list[i]); i += 1 }
+        b.list = kept
+        b.from = 0
+    }
+    b.list.push(Block { command: command, row: row, end: row, started: at, ended: at, exit: 0, state: 1 })
+}
+// The running command ended with this result.
+export fn Blocks.finish(var b: Blocks, exit: Int, row: Int, at: Int) { b.close(row, at, exit, 2) }
+fn Blocks.close(var b: Blocks, row: Int, at: Int, exit: Int, state: Int) {
+    let n = b.list.len - 1
+    if n < b.from { return }
+    if b.list[n].state != 1 { return }
+    b.list[n].end = row
+    b.list[n].ended = at
+    b.list[n].exit = exit
+    b.list[n].state = state
+}
+export fn Blocks.size(b: Blocks) -> Int = b.list.len - b.from
+export fn Blocks.command(b: Blocks, at: Int) -> Text! = (try b.pick(at)).command
+export fn Blocks.first_row(b: Blocks, at: Int) -> Int! = (try b.pick(at)).row
+export fn Blocks.end_row(b: Blocks, at: Int) -> Int! = (try b.pick(at)).end
+export fn Blocks.running(b: Blocks, at: Int) -> Bool! = (try b.pick(at)).state == 1
+export fn Blocks.failed(b: Blocks, at: Int) -> Bool! {
+    let x = try b.pick(at)
+    return x.state == 2 and x.exit != 0
+}
+// What stands beside a finished command, such as "Done, 0.2 s". Empty while it runs or when the shell gave no result.
+export fn Blocks.result(b: Blocks, at: Int) -> Text! {
+    let x = try b.pick(at)
+    if x.state != 2 { return "" }
+    if x.exit != 0 { return "Failed, code {x.exit}" }
+    return "Done, {lasted(x.ended - x.started)}"
+}
+fn Blocks.pick(b: Blocks, at: Int) -> Block! {
+    if at < 0 or at >= b.list.len - b.from { fail "there is no block {at}" }
+    return b.list[b.from + at]
+}
+// Milliseconds in words: 0.2 s, 41 s, 3 min 5 s, 2 h 14 min.
+export fn lasted(ms: Int) -> Text {
+    let t = if ms < 0 { 0 } else { ms }
+    if t < 9_950 { return "{(t + 50) / 1000}.{(t + 50) / 100 % 10} s" }
+    let s = (t + 500) / 1000
+    if s < 60 { return "{s} s" }
+    if s < 3600 { return "{s / 60} min {s % 60} s" }
+    return "{s / 3600} h {s % 3600 / 60} min"
+}
+
+// What was found in pasted text. It never decides alone: the person is shown this and chooses.
+struct Paste { lines: List[Text], risks: List[Text], at: List[Int], hidden: Bool }
+
+export fn Paste.read(text: Text) -> Paste {
+    var p = Paste { lines: [], risks: [], at: [], hidden: hides(text) }
+    for raw in text.split("\n") {
+        let line = raw.trim()
+        if line == "" { continue }
+        p.lines.push(line)
+        let why = danger(line)
+        if why != "" { p.risks.push(why); p.at.push(p.lines.len - 1) }
+    }
+    return p
+}
+export fn Paste.size(p: Paste) -> Int = p.lines.len
+export fn Paste.line(p: Paste, at: Int) -> Text! {
+    if at < 0 or at >= p.lines.len { fail "there is no line {at}" }
+    return p.lines[at]
+}
+export fn Paste.risks(p: Paste) -> Int = p.risks.len
+export fn Paste.risk(p: Paste, at: Int) -> Text! {
+    if at < 0 or at >= p.risks.len { fail "there is no risk {at}" }
+    return p.risks[at]
+}
+export fn Paste.risk_line(p: Paste, at: Int) -> Int! {
+    if at < 0 or at >= p.at.len { fail "there is no risk {at}" }
+    return p.at[at]
+}
+export fn Paste.hidden(p: Paste) -> Bool = p.hidden
+// Ask before anything runs: several lines, something hidden, or a command that can do harm.
+export fn Paste.ask(p: Paste) -> Bool = p.lines.len > 1 or p.hidden or p.risks.len > 0
+
+// Characters that a person can't see but a shell obeys, or that show text in another order than it runs.
+fn hides(t: Text) -> Bool {
+    var i = 0
+    while i < t.len {
+        let c = t.byte(i)
+        if c < 32 and c != 9 and c != 10 and c != 13 { return true }
+        if c == 127 { return true }
+        if c == 194 and i + 1 < t.len and t.byte(i + 1) < 160 { return true }
+        if c == 226 and i + 2 < t.len {
+            let a = t.byte(i + 1)
+            let z = t.byte(i + 2)
+            // U+200B to U+200F, U+2028 to U+202E, and U+2060 to U+206F.
+            if a == 128 and ((z >= 139 and z <= 143) or (z >= 168 and z <= 174)) { return true }
+            if a == 129 and z >= 160 and z <= 175 { return true }
+        }
+        if c == 239 and i + 2 < t.len and t.byte(i + 1) == 187 and t.byte(i + 2) == 191 { return true }
+        i += 1
+    }
+    return false
+}
+
+// Why a line can do harm, or an empty text. Each command in the line is looked at on its own.
+fn danger(line: Text) -> Text {
+    if piped_to_shell(line) { return "Runs a program straight from the internet" }
+    for part in commands(line) {
+        let why = harm(words(part))
+        if why != "" { return why }
+    }
+    return ""
+}
+fn piped_to_shell(line: Text) -> Bool {
+    let parts = line.split("|")
+    if parts.len < 2 { return false }
+    let first = words(parts[0])
+    if not (first.contains("curl") or first.contains("wget")) { return false }
+    var i = 1
+    while i < parts.len {
+        let w = without_prefix(words(parts[i]))
+        if w.len > 0 and is_shell(name(w[0])) { return true }
+        i += 1
+    }
+    return false
+}
+fn is_shell(n: Text) -> Bool = ["sh", "bash", "zsh", "dash", "fish", "python", "python3", "perl", "node"].contains(n)
+
+fn harm(all: List[Text]) -> Text {
+    let w = without_prefix(all)
+    if w.len == 0 { return "" }
+    let n = name(w[0])
+    if n == "rm" and (flag(w, 114) or flag(w, 82) or w.contains("--recursive")) { return "Deletes a folder for good" }
+    if n == "rm" { return "Deletes files for good" }
+    if n == "shred" or n == "wipefs" { return "Destroys data for good" }
+    if n.starts_with("mkfs") { return "Erases a disk" }
+    if n == "dd" and w.any(fn(x) = x.starts_with("of=/dev/") and x != "of=/dev/null") { return "Overwrites a disk" }
+    if n == "find" and w.contains("-delete") { return "Deletes files for good" }
+    if ["shutdown", "reboot", "poweroff", "halt"].contains(n) { return "Turns the computer off or restarts it" }
+    if (n == "chmod" or n == "chown") and (flag(w, 82) or w.contains("--recursive")) { return "Changes who may use a whole folder" }
+    if n == "git" and w.contains("push") and (w.contains("--force") or flag(w, 102)) { return "Replaces history on the server" }
+    if n == "git" and w.contains("reset") and w.contains("--hard") { return "Throws away changes" }
+    if n == "docker" and w.contains("prune") { return "Deletes containers, images or data" }
+    if n == "ufw" and w.contains("disable") { return "Turns off the firewall" }
+    var i = 0
+    while i < w.len {
+        let to = if w[i] == ">" and i + 1 < w.len { ">" + w[i + 1] } else { w[i] }
+        if to.starts_with(">/dev/sd") or to.starts_with(">/dev/nvme") { return "Overwrites a disk" }
+        i += 1
+    }
+    return ""
+}
+// The name without its folder: /usr/bin/rm and \rm are both rm.
+fn name(word: Text) -> Text {
+    let parts = word.split("/")
+    let last = parts[parts.len - 1]
+    return if last.starts_with("\\") { last.slice(1, last.len) } else { last }
+}
+// Leaves out sudo, env and settings such as A=1 in front of the command.
+fn without_prefix(w: List[Text]) -> List[Text] {
+    var i = 0
+    var after = false
+    while i < w.len {
+        if ["sudo", "doas", "env", "nohup", "time", "exec", "command", "nice"].contains(name(w[i])) { after = true; i += 1; continue }
+        // The person after -u and the group after -g belong to it.
+        if after and (w[i] == "-u" or w[i] == "-g") { i += 2; continue }
+        if after and w[i].starts_with("-") { i += 1; continue }
+        if w[i].find("=") > 0 { i += 1; continue }
+        break
+    }
+    var rest: List[Text] = []
+    while i < w.len { rest.push(w[i]); i += 1 }
+    return rest
+}
+// Whether a letter is among short flags, as in -rf.
+fn flag(w: List[Text], letter: Int) -> Bool {
+    for x in w {
+        if x.len < 2 or x.byte(0) != 45 or x.byte(1) == 45 { continue }
+        var i = 1
+        while i < x.len {
+            if x.byte(i) == letter { return true }
+            i += 1
+        }
+    }
+    return false
+}
+// Splits at ; & | ( and `, but not inside quotes.
+fn commands(line: Text) -> List[Text] {
+    var out: List[Text] = []
+    var from = 0
+    var quote = 0
+    var i = 0
+    while i < line.len {
+        let c = line.byte(i)
+        if c == 92 and quote != 39 { i += 2; continue }
+        if quote != 0 {
+            if c == quote { quote = 0 }
+        } else if c == 34 or c == 39 {
+            quote = c
+        } else if c == 59 or c == 38 or c == 124 or c == 40 or c == 41 or c == 96 {
+            out.push(line.slice(from, i))
+            from = i + 1
+        }
+        i += 1
+    }
+    out.push(line.slice(from, line.len))
+    return out
+}
+// Words without the quotes around them.
+fn words(t: Text) -> List[Text] {
+    var out: List[Text] = []
+    for a in t.split(" ") {
+        for b in a.split("\t") {
+            var w = b
+            while w.len > 0 and (w.byte(0) == 34 or w.byte(0) == 39) { w = w.slice(1, w.len) }
+            while w.len > 0 and (w.byte(w.len - 1) == 34 or w.byte(w.len - 1) == 39) { w = w.slice(0, w.len - 1) }
+            if w != "" { out.push(w) }
+        }
+    }
+    return out
+}

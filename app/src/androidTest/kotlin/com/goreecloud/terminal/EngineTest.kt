@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.goreecloud.terminal
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.goreecloud.terminal.core.Blocks
+import com.goreecloud.terminal.core.Paste
+import com.goreecloud.terminal.engine.Frame
+import com.goreecloud.terminal.engine.Keys
+import com.goreecloud.terminal.engine.Program
+import com.goreecloud.terminal.engine.Session
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+
+fun report(line: String) { android.util.Log.i("GCPROOF", line) }
+fun until(what: String, seconds: Int = 20, check: () -> Boolean) {
+    val end = System.nanoTime() + seconds * 1_000_000_000L
+    while (!check()) { if (System.nanoTime() > end) fail("waited $seconds s for: $what"); Thread.sleep(20) }
+}
+fun Session.lines(f: Frame = Frame()): List<String> { draw(f); return (0 until f.rows).map(f::text) }
+val ENV = mapOf("TERM" to "xterm-256color", "PATH" to "/system/bin", "HOME" to "/", "PS1" to "$ ")
+fun shell(vararg script: String, cols: Int = 60, rows: Int = 20) = Session(Program.start(if (script.isEmpty()) listOf("/system/bin/sh") else listOf("/system/bin/sh", "-c", script[0]), ENV, cols, rows), cols, rows)
+
+@RunWith(AndroidJUnit4::class)
+class EngineTest {
+    // The frame only brings what changed, so one frame is kept for each session here.
+    private fun Session.shows(f: Frame, text: String) = lines(f).any { text in it }
+
+    @Test fun showsWhatAProgramPrints() = shell("printf 'one\\ntwo \\033[1;31mred\\033[0m gr\\303\\274n \\346\\274\\242 end\\n'; sleep 30").use { s ->
+        val f = Frame()
+        until("the text") { s.shows(f, "end") }
+        assertEquals("one", f.text(0)); assertEquals("two red grün 漢 end", f.text(1))
+        assertEquals(Frame.BOLD, f.flags(4, 1) and Frame.BOLD); assertTrue("red is red", f.color(4, 1) != f.color(0, 1))
+        assertEquals("a wide letter takes two cells", Frame.WIDE, f.flags(13, 1) and Frame.WIDE); assertEquals(Frame.SKIP, f.flags(14, 1) and Frame.SKIP)
+        assertFalse("nothing new, so nothing to draw", s.draw(f))
+    }
+    @Test fun lettersMadeOfSeveral() = shell("printf 'e\\314\\201 x\\n'; sleep 30").use { s -> val f = Frame(); until("the text") { s.shows(f, "x") }; assertEquals("e\u0301 x", f.text(0)) }
+    @Test fun typesIntoAShell() = shell().use { s ->
+        val f = Frame(); until("a prompt") { s.shows(f, "$") }
+        s.type("echo \$((6*7))"); s.key(Keys.ENTER); until("42") { f.run { s.lines(this) }.contains("42") }
+        s.type("sleep 100"); s.key(Keys.ENTER); Thread.sleep(300); s.key(Keys.letter('c'), Keys.CTRL, 'c'.code)
+        s.type("echo back"); s.key(Keys.ENTER); until("ctrl+c stops a program") { s.lines(f).contains("back") }
+        s.resize(33, 11, 330, 220); s.type("stty size"); s.key(Keys.ENTER); until("the new size") { s.shows(f, "11 33") }
+        assertEquals(33, f.cols); assertEquals(11, f.rows)
+    }
+    @Test fun saysHowAProgramEnded() {
+        for ((script, code) in listOf("exit 0" to 0, "exit 7" to 7, "kill -9 $$" to -9)) {
+            val done = CountDownLatch(1); var got = 99
+            val s = Session(Program.start(listOf("/system/bin/sh", "-c", "sleep 0.3; $script"), ENV, 20, 5), 20, 5); s.onEnd = { got = it; done.countDown() }
+            assertTrue(done.await(20, TimeUnit.SECONDS)); assertEquals(script, code, got); s.close(); s.close()
+        }
+        Session(Program.start(listOf("/no/such/program"), ENV, 20, 5), 20, 5).use { s -> until("the end") { s.exit != null }; assertEquals(127, s.exit) }
+    }
+    @Test fun knowsCommandsAsBlocks() = shell("m() { printf \"\\033]133;\$1\\007\"; }; m A; printf '> '; m B; printf 'ls\\n'; m C; printf 'a\\nb\\n'; m 'D;0'; m A; m B; printf 'false\\n'; m C; m 'D;1'; sleep 30").use { s ->
+        val f = Frame(); val marks = ArrayList<Session.Mark>(); until("two commands") { s.results().size == 2 && s.results()[1].second.isNotEmpty() }
+        assertTrue(s.results()[0].second, s.results()[0].second.startsWith("Done, ")); assertEquals("Failed, code 1", s.results()[1].second)
+        s.draw(f, marks); assertEquals(listOf(3, 0), marks.map { it.row }); assertEquals(listOf(true, false), marks.map { it.failed }); assertEquals("> ls", f.text(0))
+    }
+    /** What a server must not be able to do with its output. */
+    @Test fun hostileOutputDoesNothing() {
+        // Asks for the clipboard, for the title, sets the clipboard, sends a picture, and prints broken bytes.
+        val bad = "printf '\\033]52;c;?\\007\\033]2;rm -rf x\\007\\033[21t\\033]52;c;cm0gLXJmIHg=\\007\\033_Ga=T,f=100,t=f;L2V0Yy9wYXNzd2Q=\\033\\\\\\377\\376\\360\\237'; cat -v & sleep 1; echo; echo end; wait"
+        shell(bad).use { s -> val f = Frame(); until("the end") { s.lines(f).contains("end") }; Thread.sleep(300); val all = s.lines(f).joinToString("\n"); assertFalse(all, "rm" in all || "cm0" in all || "^[]52" in all) }
+        // Very long lines, deep nesting of nothing, and random bytes: it has to stay alive and in its limits.
+        shell("head -c 3000000 /dev/zero | tr '\\0' x; head -c 2000000 /dev/urandom; printf '\\033c'; echo; echo alive; sleep 30").use { s -> val f = Frame(); until("it lives", 60) { s.lines(f).contains("alive") } }
+    }
+    @Test fun aProgramSeesNothingOfTheApp() = shell("ls /proc/self/fd | wc -l; env | sort; sleep 30").use { s ->
+        val f = Frame(); until("the list") { s.shows(f, "TERM") }; val all = s.lines(f)
+        assertTrue(all[0], all[0].trim().toInt() <= 5); assertTrue(all.none { "ANDROID" in it })
+    }
+    @Test fun refusesBadCalls() {
+        for (bad in listOf<() -> Unit>({ Program.start(listOf("sh"), ENV, 9, 9) }, { Program.start(listOf("/system/bin/sh", "a\u0000b"), ENV, 9, 9) }, { Program.start(emptyList(), ENV, 9, 9) })) try { bad(); fail("it was let through") } catch (_: IllegalArgumentException) {}
+    }
+    @Test fun theCoreRunsInCodi() {
+        Blocks.new(10).use { b -> b.begin("ls", 0, 100); b.finish(0, 1, 350); assertEquals("Done, 0.3 s", b.result(0)) }
+        Paste.read("cd /srv\nsudo rm -rf old").use { p -> assertTrue(p.ask()); assertEquals(1, p.riskLine(0)); assertEquals("Deletes a folder for good", p.risk(0)) }
+        try { Blocks.new(0); fail("a limit of 0") } catch (_: com.goreecloud.terminal.core.CodiException) {}
+    }
+    @Test fun targetsTheCurrentAndroid() {
+        val c = InstrumentationRegistry.getInstrumentation().targetContext
+        assertEquals(37, c.applicationInfo.targetSdkVersion)
+        report("android=${android.os.Build.VERSION.RELEASE} api=${android.os.Build.VERSION.SDK_INT} model=${android.os.Build.MODEL} target=${c.applicationInfo.targetSdkVersion}")
+    }
+}

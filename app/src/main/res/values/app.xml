@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">Terminal</string><color name="ground">#34363D</color><style name="App" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/dark</item></style><color name="dark">#121316</color></resources>

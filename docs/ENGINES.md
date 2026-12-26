@@ -1,0 +1,70 @@
+# Engines
+
+These parts by others do the work that GoreeCloud should not invent itself. All of them are built here from their original source, never taken as a finished binary. `engines/versions.txt` holds the exact versions and checksums, and `engines/build.sh` stops if a download differs.
+
+| Part | Version | Does | License | Why this version |
+| --- | --- | --- | --- | --- |
+| libghostty-vt | 1.1.0 | Reads what a server sends and keeps the state of the screen | MIT | Newest release found |
+| OpenSSH portable | 10.6p2, November 5, 2026 | The connection | BSD-style | Newest release |
+| OpenSSL, only libcrypto | 3.5.10 LTS, December 1, 2026 | Ciphers for OpenSSH | Apache-2.0 | Newest release of the line with long support |
+| JetBrains Mono | 2.304 | Font of the terminal | OFL-1.1 | Newest release |
+| Zig | 0.17.1 | Builds libghostty-vt. Not in the app | MIT | Required by libghostty-vt |
+
+## How the source was checked
+
+Checked on December 26, 2026.
+
+- **libghostty-vt:** minisign signature is good, with the key that Ghostty publishes.
+- **OpenSSH:** GPG signature is good, key `7168 B983 815A 5EEF 59A4 ADFD 2A3F 414E 7360 60BA`.
+- **OpenSSL:** GPG signature is good, key `B146 647E 45A7 B339 47AB 226B 2A2C 87D1 6169 2D40`.
+- **Zig:** checksum matches the index on ziglang.org.
+- **JetBrains Mono:** checksum recorded from the project's own release. No signature was checked.
+
+A good signature shows who made a file. It does not show that the file has no mistakes.
+
+## What is inside libghostty-vt
+
+The library contains highway (Apache-2.0 or BSD-3-Clause), simdutf (Apache-2.0 or MIT), uucode (MIT, with Unicode data), and wuffs (Apache-2.0 or MIT). The build script copies the license of each main part to `engines/out/<processor>/licenses`. A page with every notice is needed before the first release.
+
+## How they are built
+
+- For Android 10 and newer, on `arm64-v8a` for phones and `x86_64` for emulators, with NDK 28.2.
+- libghostty-vt keeps its checks for overflows and bad positions, because its text comes from other computers.
+- OpenSSH and libcrypto use stack protection, checked functions, zeroed variables and read-only relocation. They fit memory pages of 16 KB.
+- libcrypto has no TLS, plug-ins or engines. OpenSSH does its own protocol.
+- OpenSSH is built without zlib, PAM and security keys. Only its client `ssh` is in the app.
+- Android refuses to run a downloaded program. So `ssh` is in the package as `libssh_client.so`, and never changes after installation.
+
+## Known security problems
+
+Checked on December 26, 2026.
+
+- **OpenSSH 10.6p2:** no open problem found. Its last serious fix concerned servers on musl without PAM. The app has no server.
+- **OpenSSL 3.5.10:** three problems of low severity were published on December 22, 2026, and no newer release was found. CVE-2026-95690 is in DTLS and CVE-2026-120664 is in RFC 3779. Neither is used by OpenSSH. CVE-2026-121481 needs a very large text for `EVP_EncodeBlock`. Update when 3.5.11 appears.
+- **libghostty-vt 1.1.0:** no published problem found.
+
+## Updating
+
+1. Check the makers' news before each release of the app, and at least once a month.
+2. Change the version and checksum in `engines/versions.txt` only after checking the signature.
+3. Build both processors, and run the core test and the device proof.
+4. Update this page and the changelog in the same pull request.
+
+Nothing watches for updates on its own yet.
+
+## Can Codi replace them?
+
+| Part | Answer |
+| --- | --- |
+| libghostty-vt | Possible later. Codi would need a full terminal state that passes the same tests. There is no reason to hurry |
+| OpenSSH and libcrypto | No. Cryptography is never invented here |
+| Zig | Goes away together with libghostty-vt |
+
+Codi cannot call C yet. So a thin layer in C connects the engine, Codi and Android.
+
+| Document control | Value |
+| --- | --- |
+| Status | Engine proof in progress |
+| Internal document revision | rev.1 |
+| External document version | 1.0.0 |
+| Last edited | 2026-12-26T18:35:00+00:00 |

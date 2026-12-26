@@ -1,6 +1,6 @@
 # Architecture
 
-Planned. Step 1 of the [roadmap](ROADMAP.md) tests whether it holds.
+The layers for Android work together in step 1 of the [roadmap](ROADMAP.md). Everything for Linux is planned.
 
 | Layer | Android | Linux |
 | --- | --- | --- |
@@ -18,6 +18,18 @@ Planned. Step 1 of the [roadmap](ROADMAP.md) tests whether it holds.
 - **OpenSSH instead of a library.** It reads existing settings, supports jump hosts and certificates, and is reviewed by many people. I write no cryptography.
 - **libghostty-vt.** Its version 1.0 of November 6, 2026 promises a [stable C interface](https://runtimewire.com/article/libghostty-1-0-mitchell-hashimoto-stable-c-abi) and lists Android. It keeps the terminal state. Drawing, input and the connection to a program are mine.
 - **No virtual machine.** Android's own Linux terminal needs hardware support that many phones lack.
+
+## Parts of the code
+
+| Folder | What it does |
+| --- | --- |
+| `core` | Blocks and paste guard rules in Codi, with a test in C |
+| `engines` | Versions, checksums and the build of libghostty-vt, libcrypto and OpenSSH |
+| `app/src/main/cpp/engine.c` | A thin layer in C. Codi cannot call C yet, and this goes away when it can |
+| `app/.../engine` | A program, its terminal, and a copy of the screen for drawing |
+| `app/.../ssh` | The key in Android Keystore, the agent, and the start of OpenSSH |
+| `app/.../ui` | Drawing, typing and touch |
+| `ci/proof.sh` | Runs everything on a device against a throwaway server |
 
 ## How bytes travel
 1. A program or server writes bytes.
@@ -50,11 +62,11 @@ The core is written in Codi, with its Kotlin and C bindings. If Codi lacks somet
 | Android Access | Owns access with extra rights on Android. Terminal does not ask for root |
 
 ## Identifiers
-Application ID `com.goreecloud.terminal`, planned and not registered. The lowest Android version is proposed as Android 10 and decided in step 1.
+Application ID `com.goreecloud.terminal`, planned and not registered. The lowest Android version is Android 10. The engines are built for it, but only Android 16 and 17 have been tested.
 
 | Document control | Value |
 | --- | --- |
-| Status | Planning |
-| Internal document revision | rev.1 |
+| Status | Engine proof |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |

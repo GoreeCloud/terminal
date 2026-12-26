@@ -1,6 +1,6 @@
 # Integrations
 
-Planned. No integration exists or has been tested.
+The app uses Codi and the engines below. The other integrations are planned.
 
 | Platform system | Use |
 | --- | --- |
@@ -14,7 +14,7 @@ Planned. No integration exists or has been tested.
 | Other product | Use |
 | --- | --- |
 | GoreeCloud AI | Optional. The person enters an own server or an OpenRouter key. Where text goes and what it can cost is shown first |
-| Codi | Language of the shared core |
+| Codi | Language of the shared core. Works through its Kotlin interface |
 | UCLI | Tools for the local shell where they run on Android |
 | Commander | Reuses the terminal engine |
 | Vault and Keyring | Credentials and system keys, once they are ready |
@@ -27,17 +27,20 @@ A terminal inside an AI tool is a remote control for servers. So the interface s
 
 | Part | License | Status |
 | --- | --- | --- |
-| libghostty-vt | MIT | Chosen, not imported |
-| OpenSSH portable | BSD-style | Chosen, not imported |
+| libghostty-vt 1.1.0 | MIT | Built from source, works on a phone |
+| OpenSSH portable 10.6p2 | BSD-style | Built from source, works on a phone |
+| OpenSSL 3.5.10, only libcrypto | Apache-2.0 | Built from source, for OpenSSH |
+| JetBrains Mono 2.304 | OFL-1.1 | In the app |
+| Jetpack Compose | Apache-2.0 | In the app |
 | SQLite | Public domain | Through Codi |
 
-No code from Termux may be used. Its app is GPL-3.0-only.
+[Engines](ENGINES.md) has the checks, notices and known problems. No code from Termux may be used. Its app is GPL-3.0-only.
 
 Android and Linux only need standard OpenSSH servers. Nothing has to be installed on a server. tmux and shell marks add features where they exist.
 
 | Document control | Value |
 | --- | --- |
-| Status | Planning |
-| Internal document revision | rev.1 |
+| Status | Engine proof |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-26T18:35:00+00:00 |
