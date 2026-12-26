@@ -34,7 +34,7 @@ android {
     // Android only runs programs that lie unpacked beside the app's libraries.
     packaging { jniLibs { useLegacyPackaging = true } }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
-    lint { warningsAsErrors = true; disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi"); textReport = true }
+    lint { warningsAsErrors = true; disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi") }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
