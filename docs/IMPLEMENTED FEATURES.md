@@ -20,11 +20,13 @@ Tested on December 26, 2026 on a OnePlus N200 with Android 17, and on an emulato
 | A typed letter appears, while a log is printed at 26 MB a second | 95 of 100 within 50 ms | 30 ms, worst 35 ms |
 | A typed letter appears, when it is quiet | 95 of 100 within 50 ms | 46 ms, worst 56 ms |
 | Memory while more than 100 MB are printed | Within a fixed limit of 150 MB | Grew by 55 MB |
+| One session for 60 minutes, with the screen off and Android's deep idle on | It survives | It survived. The server sent a line every 5 seconds, and the longest gap was 6 seconds |
 | The engine alone, without a screen | None | 59 to 65 MB a second |
 
 These are times of a test build, with 100 keys each. The time from the finger to the touch signal, and from the finished picture to the light of the screen, is not in them. An emulator only checks that it works, so its times do not count.
 
 ## Known limits
+- In the test of 60 minutes, the USB cable kept the processor awake and carried the connection. Real sleep, Wi-Fi, a mobile network and the use of the battery are not tested yet.
 - Block marks can move to a wrong line after very long output, once the oldest lines are dropped.
 - Pictures in the terminal are turned off.
 - Nothing is saved, and nothing can be opened by a person yet.
@@ -36,6 +38,6 @@ The icon in four versions and the drawings of five screens were approved on Dece
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T18:35:00+00:00 |
+| Last edited | 2026-12-26T22:58:00+00:00 |
