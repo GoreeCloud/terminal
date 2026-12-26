@@ -1,0 +1,42 @@
+name: Android
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/**"]
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: grep -E '^[A-Z]' engines/versions.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { repository: GoreeCloud/codi, ref: "${{ env.CODI_COMMIT }}", path: codi, persist-credentials: false }
+      - run: cargo build --release --locked
+        working-directory: codi
+      - name: Test the core on this computer
+        run: core/test.sh codi/target/release/codi
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
+      - name: Build the core for Android
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" codi/target/release/codi build core/terminalcore.codi --library --target android --kotlin com.goreecloud.terminal.core -o core/out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: core, path: core/out, retention-days: 7 }
+  engines:
+    strategy: { fail-fast: false, matrix: { abi: [arm64-v8a, x86_64] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: grep -E '^[A-Z]' engines/versions.env >> "$GITHUB_ENV"
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
+      - run: engines/build.sh fetch
+      - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build ${{ matrix.abi }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: "engines-${{ matrix.abi }}", path: engines/out, retention-days: 7 }
