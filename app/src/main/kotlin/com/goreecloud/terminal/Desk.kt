@@ -182,10 +182,11 @@ class Desk(private val app: Application) {
     private fun mark(which: String = "phone"): String = notes.getString(which, null) ?: ByteArray(if (which == "way") 16 else 4).also(java.security.SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }.also { notes.edit().putString(which, it).apply() }
 
     companion object {
+        private val SHORT = setOf("vps", "nas", "pc", "tv", "db", "dns", "vpn", "ai", "vm")
         /** Which key the app uses. Only tests change it. */
         @Volatile internal var KEY = "phone"
-        /** "home-server" becomes "Home Server". */
-        fun spoken(name: String) = name.split('-', '_', ' ').filter(String::isNotEmpty).joinToString(" ") { w -> w.replaceFirstChar(Char::uppercaseChar) }.ifEmpty { name }.take(60)
+        /** "home-server" becomes "Home Server", and "vps" becomes "VPS". */
+        fun spoken(name: String) = name.split('-', '_', ' ').filter(String::isNotEmpty).joinToString(" ") { w -> if (w.lowercase() in SHORT) w.uppercase() else w.replaceFirstChar(Char::uppercaseChar) }.ifEmpty { name }.take(60)
         /** What stands before the first dot of an address, as a name. An address made of numbers stays as it is. */
         fun nameOf(host: String) = if (host.matches(Regex("[0-9.]+")) || ':' in host) host else spoken(host.substringBefore('.'))
         /** Reads "ssh sam@home.example -p 22" and the like. Null if it is no address. The last part names what was left out. */

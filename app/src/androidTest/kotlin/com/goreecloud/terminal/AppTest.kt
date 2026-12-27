@@ -65,7 +65,7 @@ class AppTest {
         Desk.KEY = "proof"; main { desk }; until("the list") { main { desk.loaded } }; var r: Desk.Brought? = null
         val t = "Host vps-one\n  HostName vps.example\n  User sam\n  Port 2222\nHost nobody\n  HostName x.example\nHost again\n  HostName VPS.example\n  User sam\n  Port 2222\n"
         main { desk.bring(t) { r = it } }; until("it is read") { r != null }; assertEquals(1, r!!.added); assertEquals(1, r!!.there); assertEquals(listOf("nobody"), r!!.without)
-        val c = main { desk.computers.find { it.name == "Vps One" } }; assertNotNull(c); assertEquals(2222, c!!.to.port); main { desk.forget(c) }; until("it is gone") { main { desk.computers.none { it.name == "Vps One" } } }
+        val c = main { desk.computers.find { it.name == "VPS One" } }; assertNotNull(c); assertEquals(2222, c!!.to.port); main { desk.forget(c) }; until("it is gone") { main { desk.computers.none { it.name == "VPS One" } } }
     }
     private fun md5(t: String) = java.security.MessageDigest.getInstance("MD5").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
 }

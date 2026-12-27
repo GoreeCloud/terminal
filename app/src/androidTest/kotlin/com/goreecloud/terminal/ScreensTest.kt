@@ -158,7 +158,7 @@ class ScreensTest {
         assertEquals(listOf("image", "drive:0.4.2"), parts("    image: drive:0.4.2")); assertEquals(listOf("a", "1", "# x"), parts("- a: 1 # x")); assertEquals(listOf("\"8080:80\""), parts("  - \"8080:80\"")); assertEquals(listOf("# a: 1"), parts("# a: 1")); assertEquals(listOf("url", "http://x#y"), parts("url: http://x#y")); assertEquals(listOf("KEY", "a b"), parts("export KEY=a b", false)); assertEquals(listOf("\"a\"", "1"), parts("{\"a\": 1}", false))
         assertEquals(setOf(1), differs("a\nb\nc", "a\nx\nc")); assertEquals(setOf(1, 2), differs("a\nc", "a\nx\ny\nc")); assertEquals(emptySet<Int>(), differs("a", "a")); assertEquals(1, differs("a\nb\nc", "a\nc").size)
         val z = java.time.ZoneId.of("UTC"); val n = 1_798_329_600L; assertEquals("just now", ago(n, n, z)); assertEquals("5 minutes ago", ago(n - 300, n, z)); assertEquals("yesterday", ago(n - 86_400, n, z)); assertEquals("on November 30", ago(1_796_000_000, n, z)); assertEquals("840 bytes", size(840)); assertEquals("2 KB", size(2048))
-        assertEquals("Home Server", Desk.spoken("home-server")); assertEquals("192.0.2.7", Desk.nameOf("192.0.2.7")); assertEquals("Vps", Desk.nameOf("vps.example.com"))
+        assertEquals("Home Server", Desk.spoken("home-server")); assertEquals("192.0.2.7", Desk.nameOf("192.0.2.7")); assertEquals("VPS", Desk.nameOf("vps.example.com")); assertEquals("VPS Ecosystem", Desk.spoken("vps-ecosystem"))
     }
     /** Twice the text size. Everything still has to be there and can be reached. */
     @Test fun largeText() {
