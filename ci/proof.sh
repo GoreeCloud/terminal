@@ -45,10 +45,11 @@ PermitUserEnvironment no
 PrintMotd no
 Subsystem sftp internal-sftp"
 if [ "$phone" = yes ]; then
+  # A real server shuts an address out for a while if it looks about 15 times in a row without signing in. The tests look more often.
   user=tester box="gc-terminal-proof-$port"
   docker run -d --rm --name "$box" --memory 256m --pids-limit 200 --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN --cap-add AUDIT_WRITE --security-opt no-new-privileges \
     -p "127.0.0.1:$port:22" "${SERVER_IMAGE:-alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2}" sh -c 'apk add -q openssh-server && adduser -D tester && sed -i "s/^tester:!/tester:*/" /etc/shadow && while [ ! -f /go ]; do sleep 0.2; done; exec /usr/sbin/sshd -D -e -f /sshd_config' > /dev/null
-  printf '%s\nPort 22\nHostKey /host\nAuthorizedKeysFile /allowed\nStrictModes no\nAllowUsers tester\n' "$rules" > "$work/sshd_config"
+  printf '%s\nPort 22\nHostKey /host\nAuthorizedKeysFile /allowed\nStrictModes no\nAllowUsers tester\nPerSourcePenalties no\n' "$rules" > "$work/sshd_config"
   give() { docker cp -q "$work/allowed" "$box:/allowed"; docker exec "$box" sh -c 'chown root /allowed; chmod 644 /allowed'; }
   for f in host sshd_config; do docker cp -q "$work/$f" "$box:/$f"; done
   give; docker exec "$box" sh -c 'chown root /host /sshd_config; chmod 600 /host; touch /go'

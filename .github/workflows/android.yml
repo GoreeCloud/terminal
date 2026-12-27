@@ -67,7 +67,7 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           mkdir -p "$ANDROID_AVD_HOME"; echo no | "$tools/avdmanager" create avd -n proof -k "$IMAGE" -d pixel_6 > /dev/null
           echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/proof.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd proof -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proof -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: Run the proof against a disposable server

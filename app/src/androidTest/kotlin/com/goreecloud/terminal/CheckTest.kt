@@ -44,6 +44,19 @@ class CheckTest {
         val big = (1..30_000).joinToString("\n") { "key$it:\n  value: $it" }; val t = System.nanoTime(); assertNull(yaml(big)); report("yaml of 60000 lines: ${(System.nanoTime() - t) / 1_000_000} ms")
         val u = System.nanoTime(); assertNotNull(yaml("$big\n   x: 1\n y: 2")); assertTrue("a mistake in a large file is found quickly", System.nanoTime() - u < 20_000_000_000L)
     }
+    /** Checking a large file once took so much memory that Android ended the app. What stays in memory is measured while the file is read. */
+    @Test fun aLargeFileNeedsLittleMemory() {
+        val r = Runtime.getRuntime(); val big = (1..60_000).joinToString("\n") { "key$it:\n  value: $it" }; fun used(): Long { r.gc(); return (r.totalMemory() - r.freeMemory()) / 1_000_000 }
+        val before = used(); var most = 0L; var done = false; var rounds = 0
+        val watch = Thread { while (!done) { most = maxOf(most, used() - before); rounds++; Thread.sleep(50) } }.apply { start() }
+        assertNull(yaml(big)); done = true; watch.join(); report("memory for yaml of 120000 lines: $most MB, measured $rounds times"); assertTrue("$most MB", rounds > 3 && most < 60)
+    }
+    /** Names in other groups, lists of groups, groups as names, marks of another document. */
+    @Test fun namesInTheirOwnGroup() {
+        assertNull(yaml("- a: 1\n  b: 1\n- a: 2\n  b: 2\n")); assertNull(yaml("a: a\nb: a\nc: {a: 1, b: [a, a]}\n")); assertNull(yaml("? [a, b]\n: a\n? {a: 1}\n: b\na: c\n")); assertNull(yaml("a: 1\n---\na: 2\n"))
+        assertEquals("b", wrong("x:\n  - a: 1\n    b: {c: 1}\n    b: 2\n", 4, Kind.TWICE).detail); assertEquals("a", wrong("? [a, a]\n: 1\na: 1\n\"a\": 2\n", 4, Kind.TWICE).detail)
+        assertNotNull("a mark from another document", yaml("a: &m 1\n---\nb: *m\n")); assertNull("a mark inside itself", yaml("a: &m\n  - *m\n"))
+    }
     @Test fun json() {
         fun j(t: String) = Check.look("a.json", t)
         assertNull(j("{\"a\": [1, 2.5e3, true, null, \"x\"], \"b\": {}}")); assertNull(j("")); assertNull(j("[]"))

@@ -61,7 +61,7 @@ class StoreTest {
         known.forget(server); assertNull(known.find(server)); assertEquals(other, known.find(far))
         assertNull("another port is another computer", known.find(Computer("other.example", 23, "x"))); assertEquals("capitals make no difference", other, known.find(Computer("Other.Example", 22, "x")))
     }
-    /** Programs that end while they are listened to must never take the app with them. This once happened now and then. */
+    /** Looking again and again has to give the same answer each time. */
     @Test fun manyLooks() { assumeTrue(args.getString("host") != null); repeat(60) { i -> assertTrue("$i", known.look(server) is Look.New) }; repeat(20) { i -> assertEquals("$i", Look.Why.REFUSED, (known.look(Computer(server.host, 1, "x")) as Look.Unreachable).why) } }
     @Test fun computersThatDoNotAnswer() {
         assumeTrue(args.getString("host") != null)

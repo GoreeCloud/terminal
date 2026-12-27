@@ -39,7 +39,7 @@ class Ssh(context: Context) {
     }
     /** Opens the files of a computer. The same rules hold as for a session. */
     fun files(to: Computer, agent: File): Sftp =
-        Sftp(start(listOf("-F", written(agent).path, "-T", "-p", to.port.toString(), "-l", to.user, "-s", "--", to.host, "sftp")))
+        File.createTempFile("said", null, home).let { said -> Sftp(start(said, listOf("-F", written(agent).path, "-T", "-p", to.port.toString(), "-l", to.user, "-s", "--", to.host, "sftp")), said) }
     /**
      * Asks a computer for its host key, without signing in and without sending a user name that means anything.
      * What it says goes into [into]. The answer is what ssh complained about. At a lower level, ssh would not say that a
@@ -50,13 +50,15 @@ class Ssh(context: Context) {
         for (s in listOf("UserKnownHostsFile=${quoted(into)}", "GlobalKnownHostsFile=none", "StrictHostKeyChecking=accept-new", "UpdateHostKeys=no", "HashKnownHosts=no", "VerifyHostKeyDNS=no",
             "PreferredAuthentications=none", "PubkeyAuthentication=no", "PasswordAuthentication=no", "KbdInteractiveAuthentication=no", "BatchMode=yes", "IdentityAgent=none", "IdentityFile=none",
             "ConnectTimeout=15", "LogLevel=INFO") + listOfNotNull(types?.let { "HostKeyAlgorithms=$it" })) { o += "-o"; o += s }
-        val p = start(o + listOf("--", to.host, "exit")); p.outputStream.close()
-        val said = StringBuilder(); val reader = kotlin.concurrent.thread { said.append(p.errorStream.bufferedReader().readText().take(4000)) }
-        if (!p.waitFor(25, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly()
-        reader.join(2000)
-        return said.toString()
+        val said = File.createTempFile("said", null, home)
+        try {
+            val p = start(said, o + listOf("--", to.host, "exit")); p.outputStream.close()
+            if (!p.waitFor(25, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); p.waitFor() }
+            return said.readText().take(4000)
+        } finally { said.delete() }
     }
-    private fun start(args: List<String>): Process = ProcessBuilder(listOf(program.path) + args).apply { environment().clear(); environment().putAll(surroundings) }.start()
+    // What ssh complains about goes into a file, so that reading it never has to happen at the same time as waiting for ssh to end.
+    private fun start(said: File, args: List<String>): Process = ProcessBuilder(listOf(program.path) + args).redirectError(said).apply { environment().clear(); environment().putAll(surroundings) }.start()
     // Each agent has settings of its own. Otherwise two sessions that start together could use each other's key.
     private fun written(agent: File) = File(home, agent.name.replaceFirst("agent-", "config-")).apply { writeText(settings(agent)) }
     internal fun settings(agent: File) = """
