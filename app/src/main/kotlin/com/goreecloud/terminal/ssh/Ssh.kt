@@ -24,6 +24,8 @@ class Ssh(context: Context) {
     /** Host keys that the person has accepted, in OpenSSH's own format. */
     val knownHosts = File(home, "known_hosts").apply { if (!exists()) createNewFile() }
     fun socket(name: String) = File(home, "agent-$name")
+    /** Takes away what is left of sessions from before, when nothing is open yet. */
+    fun tidy() { home.listFiles { f -> Regex("(agent|config)-[sf][0-9]+").matches(f.name) }?.forEach { it.delete() } }
     private val surroundings = mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8", "HOME" to home.path, "PATH" to "/system/bin", "SHELL" to "/system/bin/sh")
 
     fun version(): String = ProcessBuilder(program.path, "-V").redirectErrorStream(true).start().run { inputStream.bufferedReader().readText().trim().also { waitFor() } }

@@ -53,7 +53,9 @@ class AppTest {
             run("clear; md5sum < $name; rm $name", md5("app:\n  image: a:2\n  port: 80\n  name: y\n") + "  -")
             // Back to the session, and to the list. A tap on a computer goes there at once.
             repeat(3) { Finger.press("Back") }; Finger.waits("Connected"); Finger.press("Open sessions and computers"); Finger.waits("Open now"); Finger.sizes("the list"); Finger.picture("app-list"); assertEquals("its files are closed again", 1, main { desk.open.size })
-            Finger.press("Close the list"); main { desk.open.last().line!!.session!!.run { type("exit"); key(Keys.ENTER) } }; until("the session ends") { main { desk.open.isEmpty() } }; Finger.waits("New session"); Finger.press("Home Server"); until("there again with one tap", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
+            Finger.press("Close the list"); main { desk.open.last().line!!.session!!.run { type("exit"); key(Keys.ENTER) } }; until("the session ends") { main { desk.open.isEmpty() } }; Finger.waits("New session"); Finger.press("Home Server"); until("there again with one tap, it is ${main { desk.open.map { it.state.javaClass.simpleName + ((it.state as? Line.State.Failed)?.why ?: "") } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
+            // Closed and opened again at once, several times. Nothing of the one before may get in the way.
+            repeat(3) { n -> main { desk.close(desk.open.last()); desk.connect(desk.computers.single()) }; until("again at once ($n), it is ${main { desk.open.map { it.state.javaClass.simpleName + ((it.state as? Line.State.Failed)?.why ?: "") } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } } }; Thread.sleep(2000); run("echo still\$((1+1))", "still2")
         } catch (e: AssertionError) { Finger.picture("app-broken"); throw e }
         finally { main { desk.closeAll() }; until("the service ends", 15) { "ServiceRecord" !in shell("dumpsys activity services ${context.packageName}") }; a.finish(); tool.waitForIdleSync() }
     }

@@ -52,7 +52,7 @@ class Desk(private val app: Application) {
     class KeyState(val protection: DeviceKey.Protection, val asks: Boolean, val line: String)
 
     /** One open session. */
-    class Open internal constructor(val computer: Saved, internal val number: Int) {
+    class Open internal constructor(val computer: Saved) {
         var state by mutableStateOf<Line.State>(Line.State.Connecting); internal set
         /** When the line was first there. A new connection does not start it again. */
         var since by mutableStateOf<Long?>(null); internal set
@@ -63,10 +63,12 @@ class Desk(private val app: Application) {
         internal var agent: KeyAgent? = null
         var line: Line? = null; internal set
         internal var closed = false
-        internal val socket get() = "s$number"
+        // Never used twice. The agent of a session that was just closed would otherwise take the socket of the next one with it.
+        internal val socket = "s${serial.incrementAndGet()}"
     }
 
     init {
+        ssh.tidy()
         order.execute { val all = store.all(); main.post { computers.addAll(all); loaded = true; shortcuts() } }
         io.execute { lookAtKey(make = false) }
         val net = app.getSystemService(ConnectivityManager::class.java)
@@ -92,7 +94,7 @@ class Desk(private val app: Application) {
     /** Goes to a computer. The session that is open there already is taken up again, unless a [folder] or [another] is wanted. */
     fun connect(c: Saved, folder: String? = null, another: Boolean = false): Open {
         if (folder == null && !another) open.find { it.computer.id == c.id }?.let { return it }
-        val o = Open(c, generateSequence(1) { it + 1 }.first { n -> open.none { it.number == n } })
+        val o = Open(c)
         // The name on the server stays the same for the first, second, ... session, so that it is found again even after this phone was switched off.
         val place = generateSequence(1) { it + 1 }.first { n -> open.none { it.computer.id == c.id && places[it] == n } }; places[o] = place
         open += o; Keep.start(app)
@@ -162,7 +164,7 @@ class Desk(private val app: Application) {
     fun files(c: Saved): Files = Files(c)
     /** The files of one computer. The connection comes with the first question and ends with [close]. Not for the main thread. */
     inner class Files(val computer: Saved) : AutoCloseable {
-        private var agent: KeyAgent? = null; private var sftp: Sftp? = null; private val socket = "f${computer.id}"
+        private var agent: KeyAgent? = null; private var sftp: Sftp? = null; private val socket = "f${serial.incrementAndGet()}"
         @Synchronized fun <T> use(work: (Sftp) -> T): T {
             val s = sftp ?: run {
                 val k = lookAtKey(make = true)!!; agent?.close()
@@ -183,6 +185,7 @@ class Desk(private val app: Application) {
     private fun mark(which: String = "phone"): String = notes.getString(which, null) ?: ByteArray(if (which == "way") 16 else 4).also(java.security.SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }.also { notes.edit { putString(which, it) } }
 
     companion object {
+        private val serial = java.util.concurrent.atomic.AtomicInteger()
         private val SHORT = setOf("vps", "nas", "pc", "tv", "db", "dns", "vpn", "ai", "vm")
         /** Which key the app uses. Only tests change it. */
         @Volatile internal var KEY = "phone"
