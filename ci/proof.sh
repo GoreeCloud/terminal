@@ -77,7 +77,11 @@ adb shell am instrument --user 0 -w -r -e class "$what" -e host "$host" -e port 
   "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out" || true
 kill $shots 2>/dev/null || true
 grep -E '^(OK|Tests run|FAILURES|INSTRUMENTATION_STATUS: stack)' "$work/out" | cut -c1-600 || true
-grep -q '^OK (' "$work/out" || { grep -vE '^INSTRUMENTATION_STATUS(_CODE)?: ?(1|0|class|current|id|numtests|test|stream)' "$work/out" | tail -60; tail -20 "$work/sshd.log" 2>/dev/null; echo "=== crashes of the test app"; adb logcat -b crash -d -T "$since" -v brief | grep -A60 "$id" | cut -c1-220 | head -80; exit 1; }
+grep -q '^OK (' "$work/out" || { grep -vE '^INSTRUMENTATION_STATUS(_CODE)?: ?(1|0|class|current|id|numtests|test|stream)' "$work/out" | tail -60; tail -20 "$work/sshd.log" 2>/dev/null; echo "=== why the test app ended"
+  adb shell dumpsys activity exit-info "$id" | tr -d '\r' | grep -E "timestamp|reason=|description|pss=|rss=" | head -12 || true
+  adb logcat -b crash -d -T "$since" -v brief | cut -c1-220 | head -60 || true
+  adb logcat -d -T "$since" -v brief | grep -E "lowmemorykiller|am_kill|Killing|OutOfMemory|art  .*(GC|Clamp)|libc|SIG|tombstone" | cut -c1-220 | tail -40 || true
+  exit 1; }
 
 if [ -n "${MINUTES_OFF:-}" ]; then
   adb shell dumpsys battery unplug; adb shell input keyevent KEYCODE_SLEEP
