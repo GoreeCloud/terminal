@@ -78,7 +78,7 @@ class ScreensTest {
         } finally { a.finish(); tool.waitForIdleSync(); ProofActivity.page = null }
     }
     private fun press(text: String, expected: String) {
-        val b = Finger.reach(text); did.clear(); b.performAction(AccessibilityNodeInfo.ACTION_CLICK); until(text, 5) { did.isNotEmpty() }; assertEquals(text, listOf(expected), did.toList())
+        val b = Finger.reach(text); did.clear(); b.performAction(AccessibilityNodeInfo.ACTION_CLICK); until(text, 5) { did.isNotEmpty() }; assertEquals(text, listOf(expected), did.toList()); tool.waitForIdleSync(); Thread.sleep(100)
     }
 
     @Test fun computer() = page("computer", "Home Server", work = {
