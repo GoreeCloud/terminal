@@ -142,7 +142,7 @@ private fun One(desk: Desk, nav: Nav, o: Desk.Open, now: Long) {
     }
     SessionScreen(name, o.says(now, false), line?.session, { nav.list = true }, { nav.go(Nav.Page.Details(o.computer.id)) }, s !is Line.State.Open, below) { view = it }
     // Ready to type as soon as the server is there.
-    LaunchedEffect(view, s is Line.State.Open) { if (s is Line.State.Open && !nav.list) view?.let { it.requestFocus(); it.keyboard() } }
+    LaunchedEffect(view, s is Line.State.Open, nav.list) { view?.let { if (s is Line.State.Open && !nav.list) { it.requestFocus(); it.keyboard() } else it.noKeyboard() } }
 }
 
 @Composable

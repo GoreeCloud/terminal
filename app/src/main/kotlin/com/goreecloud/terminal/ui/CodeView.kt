@@ -112,6 +112,9 @@ class CodeView(context: Context) : EditText(context) {
     fun goTo(line: Int) { val l = layout ?: return; if (line in 0 until l.lineCount) { setSelection(l.getLineEnd(line).let { if (it > l.getLineStart(line) && text[it - 1] == '\n') it - 1 else it }); post { bringPointIntoView(selectionStart) } } }
     fun keyboard() { requestFocus(); context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
 
+    // Android would leave the keyboard over whatever comes next.
+    override fun onDetachedFromWindow() { context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0); super.onDetachedFromWindow() }
+
     /** A new line starts below the text above it. After a colon in YAML, it starts one level further in. */
     private fun enter() {
         val t = text; val at = minOf(selectionStart, selectionEnd); val from = t.lastIndexOf('\n', at - 1) + 1; val l = t.substring(from, at)

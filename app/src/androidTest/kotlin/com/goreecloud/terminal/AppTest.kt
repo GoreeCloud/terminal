@@ -44,7 +44,7 @@ class AppTest {
             val c = main { desk.computers.single() }; assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id)) }); assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id).putExtra("way", "guess")) })
             val icon = context.getSystemService(android.content.pm.ShortcutManager::class.java); assertEquals(listOf<CharSequence?>("Home Server"), icon.dynamicShortcuts.map { it.shortLabel })
             // A new YAML file with a mistake.
-            Finger.press("Session options"); Finger.waits("While you work"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
+            Finger.press("Session options"); Finger.waits("While you work"); Finger.picture("app-computer"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
             fun write(t: String) { val n = Finger.nodes().first { it.className == "android.widget.EditText" && it.isEditable }; n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t) }); Thread.sleep(400) }
             write("app:\n  image: a:1\n   port: 80\n  name: x\n"); Finger.press("Save"); Finger.waits("one space too far in"); Finger.picture("app-mistake"); Finger.press("Fix it and save"); Finger.waits(", saved")
             run("clear; md5sum < $name", md5("app:\n  image: a:1\n  port: 80\n  name: x\n") + "  -")
