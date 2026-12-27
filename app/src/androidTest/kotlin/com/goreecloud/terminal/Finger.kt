@@ -27,9 +27,9 @@ object Finger {
     fun press(text: String) { reach(text).performAction(AccessibilityNodeInfo.ACTION_CLICK); tool.waitForIdleSync(); Thread.sleep(300) }
     /** Everything that Android tells a screen reader, for a test that does not find its way. */
     fun tree(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow, deep: Int = 0): String = if (n == null) "nothing" else "\n" + " ".repeat(deep) + "${n.className?.toString()?.substringAfterLast('.')} text=${n.text?.toString()?.take(40)} says=${n.contentDescription} hint=${n.hintText} state=${if (android.os.Build.VERSION.SDK_INT >= 30) n.stateDescription else ""} label=${n.labeledBy?.text} edit=${n.isEditable} focus=${n.isFocusable} reader=${n.isScreenReaderFocusable}" + (0 until n.childCount).joinToString("") { n.getChild(it)?.let { c -> tree(c, deep + 1) } ?: "" }
-    /** Fills the field with this name. A person with a screen reader has to hear the name at the field itself. */
+    /** Fills the field with this name. A person with a screen reader has to hear the name at the field itself. Compose puts it into a node right inside the field, and that is where a reader takes it from. */
     fun write(field: String, text: String) {
-        fun f() = nodes().firstOrNull { it.isEditable && listOf(it.contentDescription, it.hintText, it.labeledBy?.text).any { w -> field in (w ?: "") } }
+        fun f() = nodes().firstOrNull { it.isEditable && nodes(it).any { c -> field in (c.contentDescription ?: "") } }
         val end = System.nanoTime() + 10_000_000_000L; while (f() == null && System.nanoTime() < end) Thread.sleep(100)
         val n = f() ?: throw AssertionError("no field says that it is $field: ${tree()}")
         n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }); tool.waitForIdleSync(); Thread.sleep(300)

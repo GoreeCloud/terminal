@@ -46,10 +46,10 @@ class AppTest {
             // A new YAML file with a mistake.
             Finger.press("Session options"); Finger.waits("While you work"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
             fun write(t: String) { val n = Finger.nodes().first { it.className == "android.widget.EditText" && it.isEditable }; n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t) }); Thread.sleep(400) }
-            write("app:\n  image: a:1\n   port: 80\n  name: x\n"); Finger.press("Save"); Finger.waits("one space too far in"); Finger.picture("app-mistake"); Finger.press("Fix it and save"); Finger.waits("saved")
+            write("app:\n  image: a:1\n   port: 80\n  name: x\n"); Finger.press("Save"); Finger.waits("one space too far in"); Finger.picture("app-mistake"); Finger.press("Fix it and save"); Finger.waits(", saved")
             run("clear; md5sum < $name", md5("app:\n  image: a:1\n  port: 80\n  name: x\n") + "  -")
             // Someone else changes another line meanwhile.
-            run("sed -i s/a:1/a:2/ $name; echo done1", "done1"); write("app:\n  image: a:1\n  port: 80\n  name: y\n"); Finger.press("Save"); Finger.waits("This file has changed on Home Server"); assertTrue(Finger.says("image: a:2") && Finger.says("name: y")); Finger.picture("app-clash"); Finger.press("Keep both changes"); Finger.waits("saved")
+            run("sed -i s/a:1/a:2/ $name; echo done1", "done1"); write("app:\n  image: a:1\n  port: 80\n  name: y\n"); Finger.press("Save"); Finger.waits("This file has changed on Home Server"); assertTrue(Finger.says("image: a:2") && Finger.says("name: y")); Finger.picture("app-clash"); Finger.press("Keep both changes"); Finger.waits(", saved")
             run("clear; md5sum < $name; rm $name", md5("app:\n  image: a:2\n  port: 80\n  name: y\n") + "  -")
             // Back to the session, and to the list. A tap on a computer goes there at once.
             repeat(3) { Finger.press("Back") }; Finger.waits("Connected"); Finger.press("Open sessions and computers"); Finger.waits("Open now"); Finger.sizes("the list"); Finger.picture("app-list"); assertEquals("its files are closed again", 1, main { desk.open.size })
