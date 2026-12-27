@@ -70,13 +70,15 @@ sed -n 's/^INSTRUMENTATION_STATUS: publickey=//p' "$work/out" > "$work/allowed"
 grep -q '^ecdsa-sha2-nistp256 ' "$work/allowed" || { cat "$work/out"; echo "the device made no key" >&2; exit 1; }
 give
 
-if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
+if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.ScreensTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
 ( [ -n "${PICTURES:-}" ] || exit 0; mkdir -p "$PICTURES"
   for _ in $(seq 900); do
     if adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*ProofActivity" && [ "$(adb shell getprop debug.gcproof 2>/dev/null | tr -d '\r')" != x ]; then adb exec-out screencap -p > "$PICTURES/now.png" && mv "$PICTURES/now.png" "$PICTURES/session.png"; fi; sleep 1; done ) & shots=$!
 adb shell am instrument --user 0 -w -r -e class "$what" -e host "$host" -e port "$port" -e user "$user" -e hostkey "$hostkey" -e phone "$phone" -e pictures "$([ -n "${PICTURES:-}" ] && echo yes || echo no)" -e hold "${HOLD:-3000}" \
   "$id.test/androidx.test.runner.AndroidJUnitRunner" < /dev/null | tr -d '\r' > "$work/out" || true
 kill $shots 2>/dev/null || true
+# The screens that the tests drew lie in the test app's own folder.
+if [ -n "${PICTURES:-}" ]; then for f in $(adb shell run-as "$id" ls files/pictures 2>/dev/null | tr -d '\r' | grep -E '^[a-z-]+\.png$'); do adb exec-out run-as "$id" cat "files/pictures/$f" > "$PICTURES/$f"; done; fi
 grep -E '^(OK|Tests run|FAILURES|INSTRUMENTATION_STATUS: stack)' "$work/out" | cut -c1-600 || true
 grep -q '^OK (' "$work/out" || { grep -vE '^INSTRUMENTATION_STATUS(_CODE)?: ?(1|0|class|current|id|numtests|test|stream)' "$work/out" | tail -60; tail -20 "$work/sshd.log" 2>/dev/null; echo "=== why the test app ended"
   adb shell dumpsys activity exit-info "$id" | tr -d '\r' | grep -E "timestamp|reason=|description|pss=|rss=" | head -12 || true
