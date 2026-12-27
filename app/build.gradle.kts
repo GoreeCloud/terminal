@@ -12,8 +12,8 @@ android {
         applicationId = "com.goreecloud.terminal"
         minSdk = pins.getValue("API").toInt()
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1-dev"
+        versionCode = 2
+        versionName = "0.1.0-dev.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -21,6 +21,8 @@ android {
         debug { applicationIdSuffix = ".proof" }
         release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
     }
+    // The app that a person can install before it has a signing key of its own. It lives beside the final one later.
+    buildTypes { create("preview") { initWith(getByName("release")); applicationIdSuffix = ".preview"; matchingFallbacks += "release" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }

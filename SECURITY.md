@@ -15,7 +15,7 @@
 10. Cryptography comes from OpenSSH and Android. This project never writes its own.
 
 ## Permissions
-Network and notifications. Files are reached only through Android's own file picker. No root and no access to all files.
+Network, notifications, the fingerprint question, and a service that keeps open sessions alive. Files on the phone are reached only through Android's own file picker. No root and no access to all files.
 
 ## What must be refused
 Tests cover a changed host key, a removed key, hostile escape sequences, hidden characters in pasted text, very long lines, a locked phone, a full disk, and a link that hides its real address.
@@ -30,6 +30,8 @@ In the engine proof, on an emulator and on a real phone:
 - A program that is started sees no open files and no settings of the app.
 - Looking at a computer signs nothing and does not accept it. Accepting one leaves the others as they are.
 - A file is not saved over a change that the app has not seen. A copy beside it can be read only by its owner, and is gone afterwards.
+- A shortcut on the app's icon only works with a random word that this app put there. Another app can open Terminal, but it can't choose a computer.
+- The path of a folder reaches the server as numbers, so a name can't be read as a command.
 - Files that are not text, are too large, or are not files at all are refused. A YAML file with 100,000 levels does not end the app.
 
 ## Privacy
@@ -42,11 +44,11 @@ In the engine proof, on an emulator and on a real phone:
 - A key in protected storage cannot be copied, but someone with an unlocked phone and the right finger can use it.
 
 ## Report a problem
-Use [private vulnerability reporting](https://github.com/GoreeCloud/terminal/security/advisories/new). Please do not open a public issue for a security problem.
+Tell [GoreeCloud Support](https://github.com/GoreeCloud/support/security/advisories/new) in private. It takes security problems for everything that GoreeCloud makes. You need a GitHub account for the form. Please name Terminal and its version, and do not open a public issue.
 
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2026-12-27T06:55:43+00:00 |

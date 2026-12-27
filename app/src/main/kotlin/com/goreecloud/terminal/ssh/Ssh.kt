@@ -24,6 +24,8 @@ class Ssh(context: Context) {
     /** Host keys that the person has accepted, in OpenSSH's own format. */
     val knownHosts = File(home, "known_hosts").apply { if (!exists()) createNewFile() }
     fun socket(name: String) = File(home, "agent-$name")
+    /** Takes away what is left of sessions from before, when nothing is open yet. */
+    fun tidy() { home.listFiles { f -> Regex("(agent|config)-[sf][0-9]+").matches(f.name) }?.forEach { it.delete() } }
     private val surroundings = mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8", "HOME" to home.path, "PATH" to "/system/bin", "SHELL" to "/system/bin/sh")
 
     fun version(): String = ProcessBuilder(program.path, "-V").redirectErrorStream(true).start().run { inputStream.bufferedReader().readText().trim().also { waitFor() } }
@@ -40,12 +42,14 @@ class Ssh(context: Context) {
     /**
      * What the server runs for a session. With tmux, the work goes on when the line breaks, and the same [name] leads back
      * to it. Which of the two it is comes back as a sign that only this app reads. [token] keeps other output from posing as it.
+     * With [folder], it starts there. A path can hold any letter, so it travels as numbers that no shell reads as a command.
      */
-    internal fun shell(name: String, token: String, keep: Boolean): String {
+    internal fun shell(name: String, token: String, keep: Boolean, folder: String? = null): String {
         require(listOf(name, token).all { it.matches(Regex("[A-Za-z0-9-]+")) }) { "this name would be read as a command" }
         fun sign(w: String) = "printf \"\\033]7700;$token;$w\\007\""
         val plain = "${sign("plain")}; exec \"\${SHELL:-/bin/sh}\" -l"
-        return "exec sh -c '" + (if (keep) "if command -v tmux >/dev/null 2>&1; then ${sign("kept")}; exec tmux -u new-session -A -s $name; fi; " else "") + plain + "'"
+        val go = folder?.let { f -> "cd \"$(printf \"" + f.toByteArray().joinToString("") { "\\%03o".format(it.toInt() and 255) } + "\")\"; " } ?: ""
+        return "exec sh -c '" + go + (if (keep) "if command -v tmux >/dev/null 2>&1; then ${sign("kept")}; exec tmux -u new-session -A -s $name; fi; " else "") + plain + "'"
     }
     /** Opens the files of a computer. The same rules hold as for a session. */
     fun files(to: Computer, agent: File): Sftp =

@@ -1,6 +1,15 @@
 # Changelogs
 
-No version exists yet.
+No version is released. Previews for my own phone start with 0.1.0-dev.1.
+
+## December 27, 2026
+- Linked all approved screens into one app, 0.1.0-dev.1: first start, adding and importing computers, sessions, files and the editor.
+- One tap on a computer logs in, from the list and from the app's icon.
+- Added a key that asks for the fingerprint or the screen lock each time, and a service that keeps open sessions alive.
+- Added both approved animations: connecting, and the signal that is lost and comes back.
+- Security problems now go to GoreeCloud Support.
+- 0.1.0-dev.2: the colors of a new computer stay in one row on a narrow phone.
+- 0.1.0-dev.2: a new file can only be made once its folder is there. Before, a tap that came too early lost what was typed.
 
 ## December 26, 2026
 - Started the project with its plan, its approved icon and five approved drawings.
@@ -18,7 +27,7 @@ No version exists yet.
 
 | Document control | Value |
 | --- | --- |
-| Status | Engine proof |
-| Internal document revision | rev.5 |
+| Status | First preview |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-27T05:08:48+00:00 |
+| Last edited | 2026-12-27T15:18:24+00:00 |

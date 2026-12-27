@@ -164,6 +164,9 @@ class TerminalView(context: Context) : View(context) {
     @Suppress("ClickableViewAccessibility") override fun onTouchEvent(e: MotionEvent) = gestures.onTouchEvent(e)
     override fun performClick(): Boolean { super.performClick(); requestFocus(); keyboard(); return true }
     fun keyboard() { context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
+    fun noKeyboard() { context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0) }
+    // Android would leave the keyboard over whatever comes next.
+    override fun onDetachedFromWindow() { noKeyboard(); super.onDetachedFromWindow() }
 
     override fun onInitializeAccessibilityNodeInfo(i: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(i)

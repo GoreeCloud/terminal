@@ -40,7 +40,7 @@ import com.goreecloud.terminal.engine.Session
 
 /** The approved drawing "Session" (docs/design/session.png). While the line is gone, [below] takes the place of the keys. */
 @Composable
-fun SessionScreen(name: String, state: String, session: Session, menu: () -> Unit = {}, options: () -> Unit = {}, trouble: Boolean = false, below: (@Composable () -> Unit)? = null, onView: (TerminalView) -> Unit = {}) {
+fun SessionScreen(name: String, state: String, session: Session?, menu: () -> Unit = {}, options: () -> Unit = {}, trouble: Boolean = false, below: (@Composable () -> Unit)? = null, onView: (TerminalView) -> Unit = {}) {
     val context = LocalContext.current
     var ctrl by remember { mutableStateOf(false) }
     val view = remember { TerminalView(context).also { v -> v.onCtrl = { ctrl = it }; onView(v) } }

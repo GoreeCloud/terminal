@@ -31,6 +31,8 @@ The layers for Android work together in step 1 of the [roadmap](ROADMAP.md). Eve
 | `app/.../data` | The list of computers, in Android's own SQLite until the core can keep it |
 | `app/.../files` | SFTP, editing a text file, and checking YAML and JSON |
 | `app/.../ui` | Drawing, typing and touch |
+| `app/.../Desk.kt`, `Pages.kt` | What is open and saved, and which screen shows it |
+| `app/.../Keep.kt`, `Approve.kt` | The service for open sessions, and the question for the fingerprint |
 | `ci/proof.sh` | Runs everything on a device against a throwaway server |
 
 ## How bytes travel
@@ -64,11 +66,11 @@ The core is written in Codi, with its Kotlin and C bindings. If Codi lacks somet
 | Android Access | Owns access with extra rights on Android. Terminal does not ask for root |
 
 ## Identifiers
-Application ID `com.goreecloud.terminal`, planned and not registered. The lowest Android version is Android 10. The engines are built for it, but only Android 16 and 17 have been tested.
+Application ID `com.goreecloud.terminal`, planned and not registered. Previews are called `com.goreecloud.terminal.preview` and live beside it. The lowest Android version is Android 10. The engines are built for it, but only Android 16 and 17 have been tested.
 
 | Document control | Value |
 | --- | --- |
-| Status | Engine proof |
-| Internal document revision | rev.3 |
+| Status | First preview |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2026-12-27T15:18:24+00:00 |

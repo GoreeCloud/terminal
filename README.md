@@ -8,11 +8,11 @@ A native terminal for Android that connects to your servers over SSH and keeps y
 
 It is free and open source. There are no ads, trackers, accounts or paid features, and AI is optional and off.
 
-> **Engine proof.** The parts that carry the app work together on a real phone. There is no app to install yet, and no release. See [what works](docs/IMPLEMENTED%20FEATURES.md).
+> **First preview.** The app connects to servers, keeps their work alive and edits files. It is for my own testing: there is no release and no download. See [what works](docs/IMPLEMENTED%20FEATURES.md) and what does not yet.
 
-| Session | Sidebar | Paste guard | Your key |
+| Session | Sidebar | Files | A mistake in YAML |
 | --- | --- | --- | --- |
-| <img src="docs/design/session.png" width="190" alt="A session where each command has its own output, time and result"> | <img src="docs/design/sidebar.png" width="190" alt="A sidebar with open sessions and saved computers"> | <img src="docs/design/paste-guard.png" width="190" alt="A warning that a pasted command deletes a folder, before anything runs"> | <img src="docs/design/setup-key.png" width="190" alt="A setup step that makes a key inside the phone's security chip"> |
+| <img src="docs/design/session.png" width="190" alt="A session where each command has its own output, time and result"> | <img src="docs/design/sidebar.png" width="190" alt="A sidebar with open sessions and saved computers"> | <img src="docs/design/files.png" width="190" alt="A folder on a server with settings, a script and a file that may hold passwords"> | <img src="docs/design/mistake.png" width="190" alt="A YAML file with a line that is one space too far in, and an offer to fix it"> |
 
 These are drawings, not screenshots. Names in them are examples. A [drawing of the Linux window](docs/design/linux.png) shows a session picked up from the phone.
 
@@ -72,6 +72,6 @@ Termux, Termius, ConnectBot, JuiceSSH, Ghostty and OpenSSH belong to their maker
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2026-12-27T15:18:24+00:00 |

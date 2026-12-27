@@ -78,6 +78,7 @@ object Check {
         return Mistake(first.first + 1, Mistake.Kind.INDENT, first.second.toString(), first.third)
     }
     /** How many spaces one level has in this file. */
+    fun step(text: String): Int = step(text.split("\n"))
     private fun step(lines: List<String>): Int {
         val fronts = lines.filter { it.isNotBlank() && !it.startsWith("\t") }.map { it.length - it.trimStart(' ').length }.filter { it > 0 }
         return if (fronts.count { it % 4 == 0 } == fronts.size && fronts.isNotEmpty()) 4 else 2

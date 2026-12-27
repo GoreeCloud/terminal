@@ -37,9 +37,13 @@ class DeviceKey private constructor(private val name: String, private val key: P
         }
         @Suppress("DEPRECATION") return if (info.isInsideSecureHardware) Protection.HARDWARE else Protection.SOFTWARE
     }
+    /** Whether Android wants a fingerprint or the screen lock for each use. The protected part of the phone enforces it, not this app. */
+    val asks: Boolean = KeyFactory.getInstance(key.algorithm, STORE).getKeySpec(key, KeyInfo::class.java).isUserAuthenticationRequired
+    /** Begins one use of the key. If it [asks], the person has to agree before [sign] can work with it. */
+    internal fun begin(): Signature = Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
     /** Signs in the form that SSH wants: two numbers, each as short as it can be. */
-    internal fun sign(data: ByteArray): ByteArray {
-        val der = Signature.getInstance("SHA256withECDSA").run { initSign(key); update(data); sign() }
+    internal fun sign(data: ByteArray, with: Signature = begin()): ByteArray {
+        val der = with.run { update(data); sign() }
         val (r, s) = numbers(der)
         return wire { text(TYPE); part(wire { part(r.toByteArray()); part(s.toByteArray()) }) }
     }
@@ -62,7 +66,9 @@ class DeviceKey private constructor(private val name: String, private val key: P
             require(find(name) == null) { "there is a key named $name already" }
             fun spec(ownChip: Boolean) = KeyGenParameterSpec.Builder(name, KeyProperties.PURPOSE_SIGN)
                 .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_SHA256)
-                .setUserAuthenticationRequired(ask).setIsStrongBoxBacked(ownChip).build()
+                .setUserAuthenticationRequired(ask).setIsStrongBoxBacked(ownChip)
+                // 0 seconds: each use is asked for on its own. Before Android 11, only a fingerprint can do that.
+                .apply { if (ask && Build.VERSION.SDK_INT >= 30) setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL) }.build()
             fun generate(ownChip: Boolean) = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, STORE).run { initialize(spec(ownChip)); generateKeyPair() }
             // A chip of its own is the best place. Most phones have none, and then the protected part of the processor is used.
             try { generate(true) } catch (e: android.security.keystore.StrongBoxUnavailableException) { generate(false) }

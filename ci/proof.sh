@@ -5,8 +5,8 @@
 #   ci/proof.sh app.apk test.apk               on an emulator
 #   ci/proof.sh app.apk test.apk --phone       on a real phone that is connected by USB
 #
-# With --phone, the server runs in a container, so the phone's test key opens nothing on this computer. The app has no
-# launcher entry, it is installed for the main user only, and it is removed afterwards with its key. Set ANDROID_SERIAL if there is more than one device.
+# With --phone, the server runs in a container, so the phone's test key opens nothing on this computer. The test
+# app is installed for the main user only, and it is removed afterwards with its key. Set ANDROID_SERIAL if there is more than one device.
 # ONLY=SpeedTest#picture runs one test. PICTURES=folder saves a picture of the session screen.
 # MINUTES_OFF=60 then holds a session for 60 minutes with the screen off, and lets Android believe that it is not charging.
 set -euo pipefail
@@ -70,7 +70,7 @@ sed -n 's/^INSTRUMENTATION_STATUS: publickey=//p' "$work/out" > "$work/allowed"
 grep -q '^ecdsa-sha2-nistp256 ' "$work/allowed" || { cat "$work/out"; echo "the device made no key" >&2; exit 1; }
 give
 
-if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.ScreensTest,$all.LineTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
+if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.ScreensTest,$all.LineTest,$all.AppTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
 ( [ -n "${PICTURES:-}" ] || exit 0; mkdir -p "$PICTURES"
   for _ in $(seq 900); do
     if adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*ProofActivity" && [ "$(adb shell getprop debug.gcproof 2>/dev/null | tr -d '\r')" != x ]; then adb exec-out screencap -p > "$PICTURES/now.png" && mv "$PICTURES/now.png" "$PICTURES/session.png"; fi; sleep 1; done ) & shots=$!

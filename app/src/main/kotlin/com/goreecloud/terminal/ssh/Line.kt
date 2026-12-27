@@ -14,9 +14,10 @@ import kotlin.concurrent.thread
 /**
  * The line to one computer, from the first question to the last word. It asks before it trusts, notices when the signal is
  * gone, and comes back by itself. [name] is what the server calls the session that it keeps. [online] says whether the
- * device has any network. Nothing here needs a screen.
+ * device has any network. [ready] says whether the person can be asked for the key right now, and [saidNo] whether the last
+ * login failed because the person did not agree. Nothing here needs a screen.
  */
-class Line(private val ssh: Ssh, private val known: KnownHosts, private val agent: File, val computer: Saved, private val name: String, private val online: () -> Boolean = { true }, private val onState: (Line) -> Unit = {}) : Closeable {
+class Line(private val ssh: Ssh, private val known: KnownHosts, private val agent: File, val computer: Saved, private val name: String, private val online: () -> Boolean = { true }, private val folder: String? = null, private val saidNo: () -> Boolean = { false }, private val ready: () -> Boolean = { true }, private val onState: (Line) -> Unit = {}) : Closeable {
     sealed interface State {
         data object Connecting : State
         /** Never met. [yes] goes on, [close] does not. */
@@ -32,7 +33,7 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
         /** The person or the program on the server ended it. */
         class Ended(val code: Int) : State
     }
-    enum class Why { NAME, REFUSED, TIME, NO_NETWORK, KEY_NOT_ALLOWED, OTHER }
+    enum class Why { NAME, REFUSED, TIME, NO_NETWORK, KEY_NOT_ALLOWED, SAID_NO, OTHER }
     private enum class Order { YES, TRY, NETWORK, END, OPEN, CLOSE }
 
     @Volatile var state: State = State.Connecting; private set
@@ -79,6 +80,8 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
                 else -> {} // Someone accepted it in the meantime, in another session.
             }
             if (closed) break
+            // A login that nobody can agree to would only fail. It waits until the app is on the screen again.
+            if (!ready()) { if (was) to(State.Lost(kept == true, null)); if (wait(Order.TRY, Order.NETWORK) == null) break; continue }
             val before = kept; kept = null
             val code = run { was = true; tries = 0 }
             if (closed) break
@@ -86,7 +89,7 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
             if (code != 255 && code >= 0) return to(State.Ended(code))
             if (kept != null) { orders.clear(); if (!rest(true, null, tries++)) break; continue }
             kept = before
-            if ("Permission denied" in early) { to(State.Failed(Why.KEY_NOT_ALLOWED)); was = false; if (wait(Order.TRY) == null) break; continue }
+            if ("Permission denied" in early) { to(State.Failed(if (saidNo()) Why.SAID_NO else Why.KEY_NOT_ALLOWED)); was = false; if (wait(Order.TRY) == null) break; continue }
             // It did not get as far as a session. Looking says why.
             when (val l = known.look(computer.to)) {
                 is Look.Changed -> { to(State.Changed(l.before, l.now)); if (wait(Order.YES) == null) break; if (l.now == null) { known.forget(computer.to); continue }; if (!ask(l.now)) break }
@@ -103,7 +106,7 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
     /** Runs ssh until it ends and gives back its exit code. */
     private fun run(opened: () -> Unit): Int {
         val s = session; val size = s?.size ?: intArrayOf(cols, rows)
-        val p = ssh.connect(computer.to, agent, size[0], size[1], ssh.shell(name, token, computer.keepAlive))
+        val p = ssh.connect(computer.to, agent, size[0], size[1], ssh.shell(name, token, computer.keepAlive, folder))
         // The sign comes once, and it may arrive in pieces.
         early.setLength(0)
         val watch = { b: ByteArray, n: Int -> if (kept == null && early.length < 65_536) { early.append(String(b, 0, n, Charsets.ISO_8859_1)); sign.find(early)?.let { kept = it.groupValues[1] == "kept"; early.setLength(0); orders += Order.OPEN } } }

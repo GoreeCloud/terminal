@@ -26,14 +26,15 @@ import androidx.compose.ui.unit.sp
 import com.goreecloud.terminal.data.Saved
 import com.goreecloud.terminal.ssh.DeviceKey
 
-/** The approved drawing "Computer" (docs/design/computer.png). [state] says in words whether it answers, and [good] colors it. */
+/** The approved drawing "Computer" (docs/design/computer.png). [state] says in words whether it answers, and [good] colors it.
+ * The three dots of the drawing come when there is something behind them. "Files" was added, because the drawings show no other way to them. */
 @Composable
 fun ComputerScreen(
-    c: Saved, state: String, good: Boolean, key: String, recognized: String, back: () -> Unit, more: () -> Unit, connect: () -> Unit, address: () -> Unit, keys: () -> Unit, through: () -> Unit, recognize: () -> Unit,
-    change: (Saved) -> Unit, forget: () -> Unit,
+    c: Saved, state: String, good: Boolean, key: String, recognized: String, back: () -> Unit, connect: () -> Unit, address: () -> Unit, keys: () -> Unit, files: () -> Unit,
+    change: (Saved) -> Unit, forgetSays: String = "Forget this computer", forget: () -> Unit,
 ) = Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), Arrangement.SpaceBetween) { Round(Lines.BACK, "Back", press = back); Round(Lines.MORE, "More", press = more) }
+        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), Arrangement.SpaceBetween) { Round(Lines.BACK, "Back", press = back) }
         Row(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Box(Modifier.size(84.dp)) { Drawing(84f, 84f, null) { server(2f, 8f, 80f, 31f, 6f, c.color.ink(), Ink.black) } }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Title(c.name, size = 28.sp); Words(state, size = 15.sp, color = if (good) Ink.green else Ink.gold, high = 1.4f) }
@@ -43,38 +44,39 @@ fun ComputerScreen(
             Group("Connection")
             Item("Address", "${c.to.user}@${c.to.host}, port ${c.to.port}", mono = true, press = address)
             Item("Key", key, press = keys)
-            Item("Goes through", "Nothing, connects directly", last = true, press = through)
+            Item("Files", "Open, change and save them", press = files)
+            Item("Goes through", "Nothing, connects directly", last = true, press = null)
             Spacer(Modifier.height(14.dp))
             Group("While you work")
             Choice("Keep my work alive", "Programs go on when the signal drops", c.keepAlive) { change(c.copy(keepAlive = it)) }
             Choice("This is production", "Always asks before a risky command", c.production) { change(c.copy(production = it)) }
-            Item("How I recognize it", recognized, last = true, press = recognize)
+            Item("How I recognize it", recognized, last = true, press = null)
         }
     }
-    Plain("Forget this computer", Modifier.padding(12.dp, 6.dp, 24.dp, 20.dp), Ink.red, forget)
+    Plain(forgetSays, Modifier.padding(12.dp, 6.dp, 24.dp, 20.dp), Ink.red, forget)
 }
 
-/** The approved drawing "Keys" (docs/design/keys.png). [others] are keys that came from elsewhere, by name. */
+/** The approved drawing "Keys" (docs/design/keys.png). [others] are keys that came from elsewhere, by name. [says] takes the place of where the key lies, after something was done. */
 @Composable
-fun KeysScreen(kept: DeviceKey.Protection, opens: List<Saved>, ask: Boolean, others: List<String>, back: () -> Unit, add: () -> Unit, copy: () -> Unit, change: (Boolean) -> Unit, open: (String) -> Unit, make: () -> Unit) =
+fun KeysScreen(kept: DeviceKey.Protection, opens: List<Saved>, ask: Boolean, others: List<String>, back: () -> Unit, add: () -> Unit, copy: () -> Unit, change: (Boolean) -> Unit, open: (String) -> Unit = {}, make: (() -> Unit)? = null, says: String? = null, askSays: String = "Each time the key is used") =
     Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.padding(12.dp, 8.dp, 12.dp, 0.dp)) { Round(Lines.BACK, "Back", press = back) }
             Title("Keys", modifier = Modifier.padding(24.dp, 10.dp, 24.dp, 0.dp))
             KeyPicture(opens)
             Column(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(6.dp)) {
-                Title("This phone", size = 21.sp); Words(where(kept), size = 15.sp, color = Ink.soft)
+                Title("This phone", size = 21.sp); Words(says ?: where(kept), size = 15.sp, color = if (says != null) Ink.gold else Ink.soft)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) { Main("Add to a computer", Modifier.weight(1f), 52.dp, add); Round(Lines.COPY, "Copy the public half", Ink.button, 52.dp, copy) }
             }
             Column(Modifier.padding(24.dp, 18.dp, 24.dp, 0.dp)) {
-                Choice("Ask for my fingerprint", "Each time the key is used", ask, change = change)
+                Choice("Ask for my fingerprint", askSays, ask, last = others.isEmpty(), change = change)
                 if (others.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp)); Group("Brought from elsewhere")
                     others.forEachIndexed { i, n -> Item(n, "Weaker, because copies may exist", color = Ink.gold, last = i == others.lastIndex) { open(n) } }
                 }
             }
         }
-        Push("New key", Modifier.padding(24.dp, 12.dp, 24.dp, 16.dp).fillMaxWidth(), high = 52.dp, press = make)
+        if (make != null) Push("New key", Modifier.padding(24.dp, 12.dp, 24.dp, 16.dp).fillMaxWidth(), high = 52.dp, press = make)
     }
 
 /** Says where the key really lies on this phone. A promise that a phone can't keep would be worse than none. */

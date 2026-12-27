@@ -1,8 +1,27 @@
 # Implemented features
 
-There is no app to install yet, and no release. The engine proof and the part of step 2 that lies below the screens work. There is no launcher entry.
+There is a first preview for my own phone, and no release. It covers most of step 2 of the [roadmap](ROADMAP.md).
 
-## What works
+## The app
+
+71 of 71 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
+
+- **One tap to log in:** a list of saved computers, and the same computers on the app's icon when it is held.
+- **Adding a computer:** by typing, by pasting an `ssh` line, or from an OpenSSH settings file.
+- **First connection and changed computer:** a picture and a code to compare. A computer that has changed is stopped before anything is signed.
+- **A key that asks:** Android wants the fingerprint or the screen lock for each login. The protected part of the phone enforces it. Without a screen lock, the key does not ask, and the app says so.
+- **Coming back:** a lost signal is noticed, and the app reconnects by itself. With tmux on the server, the work goes on meanwhile. A key that asks can only be used while the app is on the screen, so then it waits for that.
+- **Open sessions go on** while another app is used or the screen is off. A notification says how many are open, not where.
+- **Files:** folders of a computer, a search in the folder, new files, and a session that starts in a folder.
+- **Editor:** line numbers, colors, undo, indent keys, search, marks at changed lines, and a check of YAML and JSON while writing. A mistake is explained and often mended. A change by someone else is never overwritten without asking.
+
+### Not there yet
+- Passwords, keys from elsewhere, jump hosts, port forwarding, search in the output, copying from a session, settings, setup, tips and widgets.
+- The result beside a command does not appear in a session that tmux keeps, because tmux does not pass the marks on.
+- The setting "This is production" is saved, but nothing asks yet.
+- Wi-Fi, a mobile network, long use and the battery are not tested. The fingerprint question is not tested automatically.
+
+## What the engine proof showed
 
 Tested on December 26, 2026 on a OnePlus N200 with Android 17, and on an emulator with Android 16 and memory pages of 16 KB. 22 of 22 tests pass on both.
 
@@ -48,11 +67,11 @@ These are times of a test build, with 100 keys each. The time from the finger to
 
 ## Approved designs
 
-The icon in four versions and the drawings of five screens were approved on December 26, 2026.
+The icon in four versions and ten drawings were approved on December 26, 2026, and eight more on December 27, 2026. They are in [design](design).
 
 | Document control | Value |
 | --- | --- |
-| Status | Engine proof |
-| Internal document revision | rev.4 |
+| Status | First preview |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2026-12-27T15:18:24+00:00 |

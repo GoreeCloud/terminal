@@ -2,8 +2,6 @@
 package com.goreecloud.terminal
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,13 +31,30 @@ import com.goreecloud.terminal.ui.FirstConnection
 import com.goreecloud.terminal.ui.KeysScreen
 import com.goreecloud.terminal.ui.LostConnection
 import com.goreecloud.terminal.ui.Sidebar
+import com.goreecloud.terminal.files.Check
+import com.goreecloud.terminal.files.Entry as Entry2
+import com.goreecloud.terminal.ssh.Line
+import com.goreecloud.terminal.ui.AddScreen
+import com.goreecloud.terminal.ui.ClashSheet
+import com.goreecloud.terminal.ui.CodeView
+import com.goreecloud.terminal.ui.Colors
+import com.goreecloud.terminal.ui.Connecting
+import com.goreecloud.terminal.ui.EditorScreen
+import com.goreecloud.terminal.ui.FilesScreen
+import com.goreecloud.terminal.ui.Folder
+import com.goreecloud.terminal.ui.MistakeSheet
+import com.goreecloud.terminal.ui.NotConnected
+import com.goreecloud.terminal.ui.StartScreen
+import com.goreecloud.terminal.ui.Verdict
+import com.goreecloud.terminal.ui.ago
+import com.goreecloud.terminal.ui.differs
+import com.goreecloud.terminal.ui.size
+import com.goreecloud.terminal.ui.words
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import java.util.Collections
 
 /** The approved screens: a picture of each for comparing, every button does its own thing, and nothing is too small to touch. */
@@ -51,50 +66,106 @@ class ScreensTest {
     private val one = HostKey("ssh-ed25519", "terminal example one".toByteArray()); private val two = HostKey("ssh-ed25519", "terminal example two".toByteArray())
     @After fun clean() { ProofActivity.page = null; ProofActivity.secure = true }
 
-    private fun nodes(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { nodes(n.getChild(it)) }
-    private fun words(n: AccessibilityNodeInfo): String = nodes(n).flatMap { listOfNotNull(it.text, it.contentDescription) }.joinToString(" ")
-    private fun button(text: String) = nodes().firstOrNull { it.isClickable && text in words(it) && it.isVisibleToUser } ?: nodes().firstOrNull { it.isClickable && text in words(it) }
     /** Shows a page, takes its picture, and gives back what a screen reader would find. */
     private fun page(name: String, waitFor: String, large: Boolean = false, work: () -> Unit = {}, content: @Composable () -> Unit) {
         ProofActivity.secure = false // made-up names and codes only
         ProofActivity.page = { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, if (large) 2f else 1f)) { content() } }
         val a = tool.startActivitySync(Intent(context, ProofActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
-            until(waitFor, 30) { nodes().any { waitFor in (it.text ?: it.contentDescription ?: "") } }; Thread.sleep(400)
-            val d = context.resources.displayMetrics.density; val r = Rect()
-            for (n in nodes().filter { it.isClickable && it.isVisibleToUser }) { n.getBoundsInScreen(r); val label = words(n); assertTrue("a button without words on $name", label.isNotBlank()); assertTrue("$label on $name is too small: ${r.width() / d} x ${r.height() / d}", r.width() >= 47.5f * d && (r.height() >= 47.5f * d || r.bottom >= context.resources.displayMetrics.heightPixels - 60 * d || r.top < 60 * d)) }
-            File(context.filesDir, "pictures").run { mkdirs(); File(this, "$name.png").outputStream().use { tool.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            Finger.waits(waitFor); Thread.sleep(400)
+            Finger.sizes(name); Finger.picture(name)
             work()
         } finally { a.finish(); tool.waitForIdleSync(); ProofActivity.page = null }
     }
     private fun press(text: String, expected: String) {
-        for (i in 0..6) { if (button(text)?.isVisibleToUser == true) break; nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); Thread.sleep(250) }
-        val b = button(text); assertNotNull(text, b); did.clear(); b!!.performAction(AccessibilityNodeInfo.ACTION_CLICK); until(text, 5) { did.isNotEmpty() }; assertEquals(text, listOf(expected), did.toList())
+        val b = Finger.reach(text); did.clear(); b.performAction(AccessibilityNodeInfo.ACTION_CLICK); until(text, 5) { did.isNotEmpty() }; assertEquals(text, listOf(expected), did.toList()); tool.waitForIdleSync(); Thread.sleep(100)
     }
 
     @Test fun computer() = page("computer", "Home Server", work = {
-        for ((t, e) in listOf("Connect" to "connect", "Address" to "address", "Key" to "keys", "Goes through" to "through", "How I recognize it" to "recognize", "Forget" to "forget")) press(t, e)
+        for ((t, e) in listOf("Connect" to "connect", "Address" to "address", "Key" to "keys", "Files" to "files", "Forget" to "forget")) press(t, e)
         press("Keep my work alive", "alive=false production=false"); press("This is production", "alive=false production=true")
     }) {
         var c by remember { mutableStateOf(home) }
-        ComputerScreen(c, "Ready, answers in 4 ms", true, "This phone, asks for your fingerprint", "Code confirmed on December 26", act("back"), act("more"), act("connect"), act("address"), act("keys"), act("through"), act("recognize"), { c = it; did += "alive=${it.keepAlive} production=${it.production}" }, act("forget"))
+        ComputerScreen(c, "Ready, answers in 4 ms", true, "This phone, asks for your fingerprint", "Code confirmed on December 26", act("back"), act("connect"), act("address"), act("keys"), act("files"), { c = it; did += "alive=${it.keepAlive} production=${it.production}" }, forget = act("forget"))
     }
     @Test fun keys() = page("keys", "Keys", work = { press("Add to a computer", "add"); press("Copy the public half", "copy"); press("Old laptop", "open Old laptop"); press("New key", "make"); press("Ask for my fingerprint", "ask=false") }) {
         var ask by remember { mutableStateOf(true) }
         KeysScreen(DeviceKey.Protection.HARDWARE, listOf(home, cloud, laptop), ask, listOf("Old laptop"), act("back"), act("add"), act("copy"), { ask = it; did += "ask=$it" }, { did += "open $it" }, act("make"))
     }
-    @Test fun keysThatOpenNothing() = page("keys-empty", "Keys", work = { assertTrue(nodes().any { "no protected place" in (it.text ?: "") }); assertTrue(nodes().any { "opens nothing yet" in (it.contentDescription ?: "") }) }) { KeysScreen(DeviceKey.Protection.SOFTWARE, emptyList(), true, emptyList(), {}, {}, {}, {}, {}, {}) }
-    @Test fun firstConnection() = page("first-connection", "Is this really", work = { assertTrue("the whole code", nodes().any { it.text?.toString()?.replace(" ", "") == one.code }); press("Copy the command", "copy ssh-keygen -lvf /etc/ssh/ssh_host_ed25519_key.pub"); press("It matches", "yes"); press("Don’t connect", "no") }) { FirstConnection("Home Server", one, { did += "copy $it" }, act("yes"), act("no")) }
+    @Test fun keysThatOpenNothing() = page("keys-empty", "Keys", work = { assertTrue(Finger.nodes().any { "no protected place" in (it.text ?: "") }); assertTrue(Finger.nodes().any { "opens nothing yet" in (it.contentDescription ?: "") }) }) { KeysScreen(DeviceKey.Protection.SOFTWARE, emptyList(), true, emptyList(), {}, {}, {}, {}) }
+    @Test fun firstConnection() = page("first-connection", "Is this really", work = { assertTrue("the whole code", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == one.code }); press("Copy the command", "copy ssh-keygen -lvf /etc/ssh/ssh_host_ed25519_key.pub"); press("It matches", "yes"); press("Don’t connect", "no") }) { FirstConnection("Home Server", one, { did += "copy $it" }, act("yes"), act("no")) }
     @Test fun changedComputer() = page("changed-computer", "Stopped", work = { press("Don’t connect", "no"); press("I set it up again", "again") }) { ChangedComputer("Cloud Server", "December 26", one, two, act("no"), act("again")) }
     @Test fun lostConnection() = page("lost-connection", "Your work goes on", work = { press("Try now", "retry"); press("Close", "close") }) {
         Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); LostConnection(true, 8, act("retry"), act("close")) }
     }
     @Test fun sidebar() = page("sidebar", "Terminal", work = { press("Working for", "home"); press("Nothing running", "cloud"); press("laptop.example", "laptop"); press("New session", "new"); press("Settings", "settings") }) {
-        Sidebar(listOf(Entry(home, "Working for 2 h 14 min", true, act("home")), Entry(cloud, "Nothing running", false, act("cloud"))), listOf(Entry(home, "home.example", false, act("home2")), Entry(cloud, "cloud.example", false, act("cloud2")), Entry(laptop, "laptop.example", false, act("laptop"))), act("close"), act("new"), act("settings"))
+        Sidebar(listOf(Entry(home, "Working for 2 h 14 min", true, press = act("home")), Entry(cloud, "Nothing running", false, press = act("cloud"))), listOf(Entry(home, "home.example", false, press = act("home2")), Entry(cloud, "cloud.example", false, press = act("cloud2")), Entry(laptop, "laptop.example", false, press = act("laptop"))), act("close"), act("new"), act("settings"))
+    }
+    @Test fun start() = page("start", "Which computer first?", work = { press("Add a computer", "add"); press("Bring them", "bring") }) { StartScreen(null, act("add"), act("bring")) }
+    @Test fun add() = page("add", "New computer", work = {
+        Finger.press("Save and connect"); until("it says what is missing") { Finger.says("This is not an address") }; assertTrue("nothing was saved", did.isEmpty())
+        Finger.write("Address", "ssh -p 2222 sam@home-server.example"); until("the line was taken apart") { Finger.says("sam") && Finger.says("2222") && Finger.says("Home Server") }
+        val r = android.graphics.Rect(); assertEquals("the colors are in one row", 1, listOf("Green", "Red", "Blue", "Yellow", "Violet", "Grey").map { c -> Finger.nodes().first { it.contentDescription == c }.getBoundsInScreen(r); r.top }.toSet().size)
+        Finger.press("Blue"); press("Save and connect", "Home Server sam@home-server.example:2222 BLUE"); press("Key", "keys")
+    }) { AddScreen(null, Saved.Color.GREEN, "This phone, asks for your fingerprint", act("back"), act("keys")) { did += "${it.name} ${it.to.user}@${it.to.host}:${it.to.port} ${it.color}" } }
+    @Test fun files() {
+        val now = System.currentTimeMillis() / 1000; fun f(n: String, size: Long, mode: Int = 420, ago: Long = 300) = Entry2(n, false, false, size, mode, now - ago)
+        fun d(n: String, mode: Int = 493) = Entry2(n, true, false, 0, mode, now)
+        page("files", "drive", work = {
+            press("compose.yaml", "open compose.yaml"); press("Terminal here", "terminal"); Finger.press("Search"); Finger.write("Search in this folder", "READ"); until("only one is left") { Finger.says("README.md") && !Finger.says("backup.sh") }; Finger.press("Close the search")
+            Finger.press("New file"); Finger.write("Name of the new file", "backup.sh"); Finger.press("Make it"); until("it refuses") { Finger.says("There is one already") }; Finger.write("Name of the new file", "new.yaml"); press("Make it", "make new.yaml"); press("srv", "go /srv")
+        }) { FilesScreen(home, "/srv/drive", Folder("/srv/drive", listOf(d("data"), d("secrets", 448), f("compose.yaml", 2048), f("settings.yaml", 840, ago = 864_000), f(".env", 310), f("backup.sh", 1100, 493), f("README.md", 4096)), mapOf("data" to 14)), null, act("back"), { did += "go $it" }, { did += "open ${it.name}" }, { n -> if (n == "backup.sh") "There is one already" else { did += "make $n"; null } }, act("terminal"), act("retry")) }
+    }
+    /** While a folder is being fetched, nothing can be made in it yet. */
+    @Test fun filesNotThereYet() = page("files-looking", "Looking", work = { assertTrue(Finger.nodes().none { it.isClickable && ("New file" in Finger.words(it) || "Terminal here" in Finger.words(it) || "Search" in Finger.words(it)) }) }) { FilesScreen(home, "/", null, null, {}, {}, {}, { null }, {}, {}) }
+    private val yaml = "# Family drive\nservices:\n  drive:\n    image: drive:0.4.2\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:8080:80\"\n    environment:\n      LANGUAGE: en\n      MAX_UPLOAD: 4096\n    volumes:\n      - ./data:/data\n"
+    private fun code(t: String, work: (CodeView) -> Unit = {}): CodeView { var v: CodeView? = null; tool.runOnMainSync { v = CodeView(context).apply { yaml = true; show(t); work(this) } }; return v!! }
+    @Test fun editor() {
+        val v = code(yaml) { it.changed = setOf(9) }
+        page("editor", "compose.yaml", work = {
+            fun main(w: () -> Unit) = tool.runOnMainSync(w)
+            fun text(): String { var r = ""; main { r = v.text.toString() }; return r }
+            main { v.setSelection(yaml.indexOf("LANGUAGE")) }; Finger.press("More indent"); until("further in") { "        LANGUAGE" in text() }; Finger.press("Less indent"); until("back again") { text() == yaml }
+            Finger.press("Comment"); until("a remark") { "      # LANGUAGE: en" in text() }; Finger.press("Undo"); until("undone") { text() == yaml }; Finger.press("Do again"); until("done again") { "# LANGUAGE" in text() }; Finger.press("Undo")
+            Finger.press("Find"); Finger.write("Find", "volumes"); main { assertTrue(v.find("volumes")); assertEquals(yaml.indexOf("volumes"), v.selectionStart); assertTrue(!v.find("nowhere")) }
+            press("Save", "save")
+        }) { EditorScreen("compose.yaml", "Home Server, 1 change", Color(0xFFB9BDC6), v, Verdict("This YAML is fine", true), true, true, false, act("back"), act("save")) }
+    }
+    @Test fun mistake() {
+        val bad = yaml.replace("      LANGUAGE", "       LANGUAGE"); val m = Check.look("compose.yaml", bad)!!; val (title, words) = words(m, bad); assertEquals("Line 9 is one space too far in", title); assertTrue(words, "LANGUAGE and MAX_UPLOAD belong together" in words)
+        val v = code(bad) { it.changed = setOf(8, 9); it.wrong = 8 }
+        page("mistake", title, work = { press("Fix it and save", "fix"); press("Keep editing", "edit"); press("Save anyway", "anyway") }) {
+            EditorScreen("compose.yaml", "Home Server, 2 changes, not saved", Color(0xFFFFB4AB), v, Verdict(null, null), true, false, false, act("back"), act("save"), { MistakeSheet(title, words, "       LANGUAGE: en", "      LANGUAGE: en", act("fix"), act("edit"), act("anyway")) })
+        }
+    }
+    @Test fun clash() {
+        val v = code(yaml)
+        page("clash", "This file has changed", work = { press("Keep both changes", "both"); press("Only mine", "mine"); press("Only theirs", "theirs") }) {
+            EditorScreen("compose.yaml", "Home Server, 1 change, not saved", Color(0xFFFFC67D), v, Verdict(null, null), true, false, false, act("back"), act("save"), { ClashSheet("Home Server", "14:32", 4 to "    image: drive:0.4.3", 10 to "      MAX_UPLOAD: 4096", act("both"), act("mine"), act("theirs")) }, true)
+        }
+    }
+    @Test fun connecting() = page("connecting", "Going to Home Server") { Connecting("Home Server") }
+    @Test fun notConnected() = page("not-connected", "does not know this phone yet", work = { press("Try now", "retry"); press("Keys", "keys") }) { Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); NotConnected("Home Server", "home.example", 22, Line.Why.KEY_NOT_ALLOWED, act("retry"), act("keys"), act("close")) } }
+    @Test fun writesLikeAPerson() {
+        fun main(w: () -> Unit) = tool.runOnMainSync(w)
+        val v = code("a:\n  - b: 1\n"); val o = android.view.inputmethod.EditorInfo()
+        main {
+            val c = v.onCreateInputConnection(o)!!; v.setSelection(2); c.commitText("\n", 1); assertEquals("a:\n  \n  - b: 1\n", v.text.toString()); v.undo(); assertEquals("a:\n  - b: 1\n", v.text.toString())
+            v.setSelection(v.text.length - 1); c.commitText("\n", 1); c.commitText("c", 1); c.commitText(":", 1); assertEquals("a:\n  - b: 1\n    c:\n", v.text.toString()); v.undo(); assertEquals("letters are undone together", "a:\n  - b: 1\n    \n", v.text.toString()); v.redo(); assertEquals("a:\n  - b: 1\n    c:\n", v.text.toString())
+            v.change("a:\n  - b: 2\n    c:\n"); v.undo(); assertEquals("a:\n  - b: 1\n    c:\n", v.text.toString())
+            v.setSelection(0, v.text.length); v.indent(true); assertEquals("  a:\n    - b: 1\n      c:\n", v.text.toString()); v.indent(false); v.indent(false); assertEquals("a:\n  - b: 1\n    c:\n".replace("  - b", "- b").replace("    c", "  c"), v.text.toString())
+        }
+    }
+    @Test fun colorsAndWords() {
+        fun parts(l: String, y: Boolean = true) = Colors.of(l, y).map { l.substring(it.first, it.second) }
+        assertEquals(listOf("image", "drive:0.4.2"), parts("    image: drive:0.4.2")); assertEquals(listOf("a", "1", "# x"), parts("- a: 1 # x")); assertEquals(listOf("\"8080:80\""), parts("  - \"8080:80\"")); assertEquals(listOf("# a: 1"), parts("# a: 1")); assertEquals(listOf("url", "http://x#y"), parts("url: http://x#y")); assertEquals(listOf("KEY", "a b"), parts("export KEY=a b", false)); assertEquals(listOf("\"a\"", "1"), parts("{\"a\": 1}", false))
+        assertEquals(setOf(1), differs("a\nb\nc", "a\nx\nc")); assertEquals(setOf(1, 2), differs("a\nc", "a\nx\ny\nc")); assertEquals(emptySet<Int>(), differs("a", "a")); assertEquals(1, differs("a\nb\nc", "a\nc").size)
+        val z = java.time.ZoneId.of("UTC"); val n = 1_798_329_600L; assertEquals("just now", ago(n, n, z)); assertEquals("5 minutes ago", ago(n - 300, n, z)); assertEquals("yesterday", ago(n - 86_400, n, z)); assertEquals("on November 30", ago(1_796_000_000, n, z)); assertEquals("840 bytes", size(840)); assertEquals("2 KB", size(2048))
+        assertEquals("Home Server", Desk.spoken("home-server")); assertEquals("192.0.2.7", Desk.nameOf("192.0.2.7")); assertEquals("VPS", Desk.nameOf("vps.example.com")); assertEquals("VPS Ecosystem", Desk.spoken("vps-ecosystem"))
     }
     /** Twice the text size. Everything still has to be there and can be reached. */
     @Test fun largeText() {
-        page("computer-large", "Home Server", true, { press("How I recognize it", "recognize"); press("Forget", "forget") }) { ComputerScreen(home, "Ready", true, "This phone", "Code confirmed", {}, {}, {}, {}, {}, {}, act("recognize"), {}, act("forget")) }
+        page("computer-large", "Home Server", true, { press("Files", "files"); press("Forget", "forget") }) { ComputerScreen(home, "Ready", true, "This phone", "Code confirmed", {}, {}, {}, {}, act("files"), {}, forget = act("forget")) }
         page("first-connection-large", "Is this really", true, { press("Don’t connect", "no") }) { FirstConnection("Home Server", one, {}, act("yes"), act("no")) }
         page("changed-computer-large", "Stopped", true, { press("I set it up again", "again") }) { ChangedComputer("Cloud Server", null, one, null, act("no"), act("again")) }
         page("keys-large", "Keys", true, { press("New key", "make") }) { KeysScreen(DeviceKey.Protection.HARDWARE, listOf(home, cloud), true, listOf("Old laptop"), {}, {}, {}, {}, {}, act("make")) }
