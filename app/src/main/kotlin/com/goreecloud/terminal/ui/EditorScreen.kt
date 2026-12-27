@@ -3,18 +3,20 @@ package com.goreecloud.terminal.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,25 +62,32 @@ fun EditorScreen(name: String, state: String, tone: Color, view: CodeView, verdi
             if (save != null && !behind) Main("Save", high = 48.dp, press = save)
         }
         AndroidView({ view }, Modifier.weight(1f).fillMaxWidth().clipToBounds().then(if (dim) Modifier.alpha(.4f) else Modifier).then(if (behind) Modifier.clearAndSetSemantics {} else Modifier))
-        if (!behind) Column(Modifier.padding(8.dp, 8.dp, 8.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
-            if (find != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!behind) Column(Modifier.padding(top = 8.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
+            if (find != null) Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Find", find!!, Modifier.weight(1f), "Not in this file".takeIf { none }, keys = KeyboardOptions(imeAction = ImeAction.Search), done = { none = !view.find(find!!) }) { find = it; none = false }
                 Round(Lines.CLOSE, "Close the search") { find = null; none = false; view.requestFocus() }
-            } else if (verdict.says != null) Row(Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (verdict.good == true) Sign(Lines.DONE, Ink.green, 18.dp, 2.6f); Words(verdict.says, size = 14.sp, color = if (verdict.good == true) Ink.green else if (verdict.good == false) Ink.red else Ink.quiet, high = 1.4f) }
-            if (!readOnly) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink.raised).padding(vertical = 6.dp)) {
-                Tool("Less indent", Lines.LESS_IN) { view.indent(false) }; Tool("More indent", Lines.MORE_IN) { view.indent(true) }
-                Letter("Dash", "-") { view.put("- ") }; Letter("Colon", ":") { view.put(": ") }; Letter("Comment", "#") { view.remark() }
-                Tool("Undo", Lines.UNDO, canUndo) { view.undo() }; Tool("Do again", Lines.AGAIN, canRedo) { view.redo() }
-                Tool("Find", Lines.FIND) { find = find ?: ""; if (find!!.isNotEmpty()) none = !view.find(find!!) }
-            } else Row { Tool("Find", Lines.FIND) { find = find ?: "" } }
+            } else if (verdict.says != null) Row(Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (verdict.good == true) Sign(Lines.DONE, Ink.green, 18.dp, 2.6f); Words(verdict.says, size = 14.sp, color = if (verdict.good == true) Ink.green else if (verdict.good == false) Ink.red else Ink.quiet, high = 1.4f) }
+            // Eight keys that each fit a finger. A narrow screen gives them its edges too, and on a very narrow one they can be moved.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val side = ((maxWidth - KEY * 8) / 2).coerceIn(0.dp, 12.dp); val w = ((maxWidth - side * 2) / 8).coerceAtLeast(KEY)
+                Row(Modifier.padding(horizontal = side).then(if (readOnly) Modifier else Modifier.fillMaxWidth()).clip(RoundedCornerShape(26.dp)).background(Ink.raised).horizontalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                    if (!readOnly) {
+                        Tool(w, "Less indent", Lines.LESS_IN) { view.indent(false) }; Tool(w, "More indent", Lines.MORE_IN) { view.indent(true) }
+                        Letter(w, "Dash", "-") { view.put("- ") }; Letter(w, "Colon", ":") { view.put(": ") }; Letter(w, "Comment", "#") { view.remark() }
+                        Tool(w, "Undo", Lines.UNDO, canUndo) { view.undo() }; Tool(w, "Do again", Lines.AGAIN, canRedo) { view.redo() }
+                    }
+                    Tool(w, "Find", Lines.FIND) { find = find ?: ""; if (find!!.isNotEmpty()) none = !view.find(find!!) }
+                }
+            }
         }
     }
     over?.invoke()
 }
+private val KEY = 48.dp
 @Composable
-private fun RowScope.Tool(says: String, sign: String, on: Boolean = true, press: () -> Unit) = Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(20.dp)).clickable(on, role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) { Sign(sign, if (on) Ink.text else Ink.dim, 22.dp, 2f) }
+private fun Tool(w: Dp, says: String, sign: String, on: Boolean = true, press: () -> Unit) = Box(Modifier.size(w, 48.dp).clip(RoundedCornerShape(20.dp)).clickable(on, role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) { Sign(sign, if (on) Ink.text else Ink.dim, 22.dp, 2f) }
 @Composable
-private fun RowScope.Letter(says: String, letter: String, press: () -> Unit) = Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = press).clearAndSetSemantics { contentDescription = says; role = Role.Button; onClick { press(); true } }, Alignment.Center) { Words(letter, size = 15.sp, weight = FontWeight.SemiBold, high = 1.2f) }
+private fun Letter(w: Dp, says: String, letter: String, press: () -> Unit) = Box(Modifier.size(w, 48.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = press).clearAndSetSemantics { contentDescription = says; role = Role.Button; onClick { press(); true } }, Alignment.Center) { Words(letter, size = 15.sp, weight = FontWeight.SemiBold, high = 1.2f) }
 
 /** What is wrong, in words for a person: a headline and an explanation. */
 internal fun words(m: Mistake, text: String): Pair<String, String> {
