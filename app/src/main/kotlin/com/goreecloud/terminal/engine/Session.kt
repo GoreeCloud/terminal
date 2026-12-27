@@ -19,6 +19,7 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
     private val blocks = Blocks.new(1000)
     private val step = LongArray(3)
     private var typedAt = 0L
+    private var shown: Frame? = null
     /** Called from another thread when there is something new to draw. */
     @Volatile var onChange: () -> Unit = {}
     /** Called once for each program, with its exit code or minus the signal that ended it. */
@@ -89,7 +90,8 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
     /** Brings [frame] up to date. False if nothing changed. */
     fun draw(frame: Frame, marks: MutableList<Mark>? = null): Boolean = lock.withLock {
         if (h == 0L) return false
-        val r = frame.take(h)
+        // A view that is new here, or that showed another session, has none of the lines yet.
+        val r = frame.take(h, all = frame !== shown); shown = frame
         if (marks != null) {
             marks.clear()
             for (i in blocks.size() - 1 downTo 0) {
@@ -115,7 +117,8 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
     }
 
     private companion object {
-        const val RESET = "\u0018\u001b[?1049l\u001b7\u001b[r\u001b8\u001b[?1l\u001b>\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?1004l\u001b[?2004l\u001b[<9u\u001b[?7h\u001b[?25h\u001b[0m\r\n"
+        // Leaving the other screen also puts the cursor where it was last remembered, so it is remembered first.
+        const val RESET = "\u0018\u001b7\u001b[?1049l\u001b7\u001b[r\u001b8\u001b[?1l\u001b>\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?1004l\u001b[?2004l\u001b[<9u\u001b[?7h\u001b[?25h\u001b[0m\r\n"
     }
 
     /** A finished command on the screen: the lines it covers and what stands beside it. */

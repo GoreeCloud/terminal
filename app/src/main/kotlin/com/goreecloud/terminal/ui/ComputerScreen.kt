@@ -31,25 +31,27 @@ import com.goreecloud.terminal.ssh.DeviceKey
 fun ComputerScreen(
     c: Saved, state: String, good: Boolean, key: String, recognized: String, back: () -> Unit, more: () -> Unit, connect: () -> Unit, address: () -> Unit, keys: () -> Unit, through: () -> Unit, recognize: () -> Unit,
     change: (Saved) -> Unit, forget: () -> Unit,
-) = Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding().verticalScroll(rememberScrollState())) {
-    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), Arrangement.SpaceBetween) { Round(Lines.BACK, "Back", press = back); Round(Lines.MORE, "More", press = more) }
-    Row(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(84.dp)) { Drawing(84f, 84f, null) { server(2f, 8f, 80f, 31f, 6f, c.color.ink(), Ink.black) } }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Title(c.name, size = 28.sp); Words(state, size = 15.sp, color = if (good) Ink.green else Ink.gold, high = 1.4f) }
+) = Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), Arrangement.SpaceBetween) { Round(Lines.BACK, "Back", press = back); Round(Lines.MORE, "More", press = more) }
+        Row(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(84.dp)) { Drawing(84f, 84f, null) { server(2f, 8f, 80f, 31f, 6f, c.color.ink(), Ink.black) } }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Title(c.name, size = 28.sp); Words(state, size = 15.sp, color = if (good) Ink.green else Ink.gold, high = 1.4f) }
+        }
+        Main("Connect", Modifier.padding(24.dp, 20.dp, 24.dp, 0.dp).fillMaxWidth(), press = connect)
+        Column(Modifier.padding(24.dp, 22.dp, 24.dp, 0.dp)) {
+            Group("Connection")
+            Item("Address", "${c.to.user}@${c.to.host}, port ${c.to.port}", mono = true, press = address)
+            Item("Key", key, press = keys)
+            Item("Goes through", "Nothing, connects directly", last = true, press = through)
+            Spacer(Modifier.height(14.dp))
+            Group("While you work")
+            Choice("Keep my work alive", "Programs go on when the signal drops", c.keepAlive) { change(c.copy(keepAlive = it)) }
+            Choice("This is production", "Always asks before a risky command", c.production) { change(c.copy(production = it)) }
+            Item("How I recognize it", recognized, last = true, press = recognize)
+        }
     }
-    Main("Connect", Modifier.padding(24.dp, 20.dp, 24.dp, 0.dp).fillMaxWidth(), press = connect)
-    Column(Modifier.padding(24.dp, 22.dp, 24.dp, 0.dp)) {
-        Group("Connection")
-        Item("Address", "${c.to.user}@${c.to.host}, port ${c.to.port}", mono = true, press = address)
-        Item("Key", key, press = keys)
-        Item("Goes through", "Nothing, connects directly", last = true, press = through)
-        Spacer(Modifier.height(14.dp))
-        Group("While you work")
-        Choice("Keep my work alive", "Programs go on when the signal drops", c.keepAlive) { change(c.copy(keepAlive = it)) }
-        Choice("This is production", "Always asks before a risky command", c.production) { change(c.copy(production = it)) }
-        Item("How I recognize it", recognized, last = true, press = recognize)
-    }
-    Plain("Forget this computer", Modifier.padding(12.dp, 18.dp, 24.dp, 20.dp), Ink.red, forget)
+    Plain("Forget this computer", Modifier.padding(12.dp, 6.dp, 24.dp, 20.dp), Ink.red, forget)
 }
 
 /** The approved drawing "Keys" (docs/design/keys.png). [others] are keys that came from elsewhere, by name. */

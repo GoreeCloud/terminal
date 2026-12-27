@@ -41,10 +41,10 @@ class Frame {
         }
     }.trimEnd()
 
-    /** Takes over the changes of a terminal. False if nothing changed. The caller holds the lock of the session. */
-    internal fun take(h: Long): Boolean {
+    /** Takes over the changes of a terminal, or with [all] every line. False if nothing changed. The caller holds the lock of the session. */
+    internal fun take(h: Long, all: Boolean): Boolean {
         while (true) {
-            val r = Native.frame(h, raw)
+            val r = Native.frame(h, raw, all)
             if (r == -1) error("the terminal could not be read")
             if (r != -2) { if (r == 0) { header(); return false }; break }
             raw = ByteBuffer.allocateDirect(maxOf(raw.capacity() * 2, 1 shl 16)).order(ByteOrder.nativeOrder())
