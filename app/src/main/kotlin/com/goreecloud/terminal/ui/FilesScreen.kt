@@ -104,7 +104,7 @@ private fun Way(c: Saved, path: String, go: (String) -> Unit) {
         }
         val parts = path.split('/').filter(String::isNotEmpty)
         parts.forEachIndexed { i, p ->
-            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go("/" + parts.take(i + 1).joinToString("/")) }.defaultMinSize(48.dp, 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go("/" + parts.take(i + 1).joinToString("/")) }.defaultMinSize(48.dp, 48.dp).padding(start = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Words("/", size = 14.sp, color = Ink.dim, high = 1.4f, mono = true); Words(p, size = 14.sp, color = if (i == parts.lastIndex) Ink.text else Ink.quiet, high = 1.4f, mono = true)
             }
         }

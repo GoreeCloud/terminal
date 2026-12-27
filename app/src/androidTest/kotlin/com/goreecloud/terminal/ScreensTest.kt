@@ -105,6 +105,7 @@ class ScreensTest {
     @Test fun add() = page("add", "New computer", work = {
         Finger.press("Save and connect"); until("it says what is missing") { Finger.says("This is not an address") }; assertTrue("nothing was saved", did.isEmpty())
         Finger.write("Address", "ssh -p 2222 sam@home-server.example"); until("the line was taken apart") { Finger.says("sam") && Finger.says("2222") && Finger.says("Home Server") }
+        val r = android.graphics.Rect(); assertEquals("the colors are in one row", 1, listOf("Green", "Red", "Blue", "Yellow", "Violet", "Grey").map { c -> Finger.nodes().first { it.contentDescription == c }.getBoundsInScreen(r); r.top }.toSet().size)
         Finger.press("Blue"); press("Save and connect", "Home Server sam@home-server.example:2222 BLUE"); press("Key", "keys")
     }) { AddScreen(null, Saved.Color.GREEN, "This phone, asks for your fingerprint", act("back"), act("keys")) { did += "${it.name} ${it.to.user}@${it.to.host}:${it.to.port} ${it.color}" } }
     @Test fun files() {

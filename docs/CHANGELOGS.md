@@ -8,6 +8,7 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - Added a key that asks for the fingerprint or the screen lock each time, and a service that keeps open sessions alive.
 - Added both approved animations: connecting, and the signal that is lost and comes back.
 - Security problems now go to GoreeCloud Support.
+- 0.1.0-dev.2: the colors of a new computer stay in one row on a narrow phone.
 
 ## December 26, 2026
 - Started the project with its plan, its approved icon and five approved drawings.

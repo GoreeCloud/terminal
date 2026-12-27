@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,8 +99,9 @@ fun AddScreen(old: Saved?, color: Saved.Color, key: String, back: () -> Unit, ke
     }
 }
 @Composable
-private fun Paints(now: Saved.Color, choose: (Saved.Color) -> Unit) = FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp)) {
-    for (c in Saved.Color.entries) Box(Modifier.size(56.dp).then(if (c == now) Modifier.border(3.dp, Ink.amber, RoundedCornerShape(21.dp)) else Modifier).clip(RoundedCornerShape(21.dp)).selectable(c == now, role = Role.RadioButton) { choose(c) }.semantics { contentDescription = c.name.lowercase().replaceFirstChar(Char::uppercaseChar) }, Alignment.Center) {
+private fun Paints(now: Saved.Color, choose: (Saved.Color) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+    // Always one row. On a narrow screen, each gives up the same little bit.
+    for (c in Saved.Color.entries) Box(Modifier.weight(1f, fill = false).size(56.dp).then(if (c == now) Modifier.border(3.dp, Ink.amber, RoundedCornerShape(21.dp)) else Modifier).clip(RoundedCornerShape(21.dp)).selectable(c == now, role = Role.RadioButton) { choose(c) }.semantics { contentDescription = c.name.lowercase().replaceFirstChar(Char::uppercaseChar) }, Alignment.Center) {
         Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(c.ink()), Alignment.Center) { if (c == now) Sign("m6 12.500 4 4 8-9", Ink.black, 22.dp, 2.6f) }
     }
 }
