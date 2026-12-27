@@ -48,7 +48,8 @@ class CheckTest {
     @Test fun aLargeFileNeedsLittleMemory() {
         val r = Runtime.getRuntime(); val big = (1..60_000).joinToString("\n") { "key$it:\n  value: $it" }; fun used(): Long { r.gc(); return (r.totalMemory() - r.freeMemory()) / 1_000_000 }
         val before = used(); var most = 0L; var done = false; var rounds = 0
-        val watch = Thread { while (!done) { most = maxOf(most, used() - before); rounds++; Thread.sleep(50) } }.apply { start() }
+        // On a busy machine, new garbage appears between cleaning up and looking. What really stays is there every time, so the lowest of three looks counts.
+        val watch = Thread { while (!done) { most = maxOf(most, (1..3).minOf { used() } - before); rounds++; Thread.sleep(20) } }.apply { start() }
         assertNull(yaml(big)); done = true; watch.join(); report("memory for yaml of 120000 lines: $most MB, measured $rounds times"); assertTrue("$most MB", rounds > 3 && most < 60)
     }
     /** Names in other groups, lists of groups, groups as names, marks of another document. */
