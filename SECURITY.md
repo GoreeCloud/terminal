@@ -28,6 +28,9 @@ In the engine proof, on an emulator and on a real phone:
 - Host and user names that look like options or contain spaces or line breaks are refused.
 - Output that asks for the clipboard, sets it, asks for the title or sends a picture does nothing. Random bytes and a line of 3 million letters do not end the app.
 - A program that is started sees no open files and no settings of the app.
+- Looking at a computer signs nothing and does not accept it. Accepting one leaves the others as they are.
+- A file is not saved over a change that the app has not seen. A copy beside it can be read only by its owner, and is gone afterwards.
+- Files that are not text, are too large, or are not files at all are refused. A YAML file with 100,000 levels does not end the app.
 
 ## Privacy
 - Analytics are off until someone agrees, and cover only this app.
@@ -44,6 +47,6 @@ Use [private vulnerability reporting](https://github.com/GoreeCloud/terminal/sec
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T18:35:00+00:00 |
+| Last edited | 2026-12-26T23:45:00+00:00 |

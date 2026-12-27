@@ -49,6 +49,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.3")
     implementation("androidx.compose.ui:ui:1.13.0")
     implementation("androidx.compose.foundation:foundation:1.13.0")
+    implementation("org.snakeyaml:snakeyaml-engine:3.2")
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

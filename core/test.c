@@ -26,6 +26,29 @@ static void paste(const char *text, const char *want, bool ask) {
     OK(a == ask, text);
     terminalcore_paste_free(p);
 }
+static void text_is(codi_text r, const char *want) {
+    if ((size_t)r.len != strlen(want) || memcmp(r.data, want, r.len)) printf("  got '%.*s'\n", (int)r.len, r.data);
+    OK((size_t)r.len == strlen(want) && !memcmp(r.data, want, r.len), want);
+    terminalcore_text_free(&r);
+}
+/* want: "" if it has to be refused, or "user@host:port left out". */
+static void address(const char *line, const char *want) {
+    terminalcore_address *a; codi_text err, h, u, l; int64_t p; char got[400];
+    if (terminalcore_address_read(T(line), &a, &err) != CODI_OK) { terminalcore_text_free(&err); OK(!*want, line); return; }
+    terminalcore_address_host(a, &h, NULL); terminalcore_address_user(a, &u, NULL); terminalcore_address_port(a, &p, NULL); terminalcore_address_left_out(a, &l, NULL);
+    snprintf(got, sizeof got, "%.*s@%.*s:%lld %.*s", (int)u.len, u.data, (int)h.len, h.data, (long long)p, (int)l.len, l.data);
+    if (strcmp(got, want)) printf("  got '%s'\n", got);
+    OK(!strcmp(got, want), line);
+    terminalcore_text_free(&h); terminalcore_text_free(&u); terminalcore_text_free(&l); terminalcore_address_free(a);
+}
+/* want NULL: both changed the same place. */
+static void merge(const char *old, const char *mine, const char *theirs, const char *want) {
+    terminalcore_merge *m; bool clash; codi_text r;
+    if (terminalcore_merge_read(T(old), T(mine), T(theirs), &m, NULL) != CODI_OK) { OK(0, mine); return; }
+    terminalcore_merge_clash(m, &clash, NULL); OK(clash == !want, mine);
+    if (want) { terminalcore_merge_text(m, &r, NULL); text_is(r, want); }
+    terminalcore_merge_free(m);
+}
 int main(void) {
     terminalcore_blocks *b; int64_t n; codi_text err, none;
     OK(terminalcore_blocks_new(0, &b, &err) == CODI_ERROR, "a limit of 0 is refused"); terminalcore_text_free(&err);
@@ -56,6 +79,29 @@ int main(void) {
     paste("chmod -R 777 /srv", "Changes who", 1); paste("chmod 644 a", "", 0); paste("sudo reboot", "Turns", 1);
     paste("ls \x1b[8m", "", 1); paste("ls \xe2\x80\x8b", "", 1); paste("ls \xe2\x80\xae", "", 1); paste("ls \xc2\x9b", "", 1);
     paste("echo gr\xc3\xbcn \xe2\x9c\x93", "", 0); paste("a\tb", "", 0); paste("ls \xe2", "", 0);
+
+    address("ssh sam@home.example", "sam@home.example:22 "); address("ssh -p 2222 sam@home.example", "sam@home.example:2222 "); address("ssh -p2222 -l sam home.example uptime", "sam@home.example:2222 ");
+    address("sam@home.example", "sam@home.example:22 "); address("home.example", "@home.example:22 "); address("  /usr/bin/ssh  home  ", "@home:22 "); address("sam@home.example:2200", "sam@home.example:2200 ");
+    address("ssh://sam@home.example:2222/", "sam@home.example:2222 "); address("sam@fd00::7", "sam@fd00::7:22 "); address("[fd00::7]:2222", "@fd00::7:2222 "); address("a@b@home", "a@b@home:22 ");
+    address("ssh -A -J jump sam@home", "sam@home:22 -A, -J"); address("ssh -i ~/.ssh/id home", "@home:22 -i"); address("ssh -- home", "@home:22 ");
+    address("", ""); address("ssh", ""); address("ssh -p", ""); address("ssh -p 0 a", ""); address("ssh -p 70000 a", ""); address("a:b", ""); address("ssh -p 99999999999999999999 a", ""); address("[fd00::7", ""); address("a@", "");
+
+    terminalcore_settings *s; codi_text r;
+    OK(terminalcore_settings_read(T("# mine\nHost *\n  User all\nHost home h2\n\tHostName home.example\n  User=sam\n  Port = 2222\n  ProxyJump jump\n  IdentityFile ~/.ssh/id\nHost web*\n  User x\nhost cloud\r\n  Port nine\nMatch all\n  User y\n"), &s, NULL) == CODI_OK, "settings");
+    terminalcore_settings_size(s, &n, NULL); OK(n == 3, "three computers");
+    terminalcore_settings_name(s, 1, &r, NULL); text_is(r, "h2"); terminalcore_settings_host(s, 0, &r, NULL); text_is(r, "home.example"); terminalcore_settings_user(s, 0, &r, NULL); text_is(r, "sam");
+    terminalcore_settings_port(s, 1, &n, NULL); OK(n == 2222, "port"); terminalcore_settings_left_out(s, 0, &r, NULL); text_is(r, "ProxyJump, IdentityFile");
+    terminalcore_settings_host(s, 2, &r, NULL); text_is(r, "cloud"); terminalcore_settings_user(s, 2, &r, NULL); text_is(r, ""); terminalcore_settings_port(s, 2, &n, NULL); OK(n == 22, "a port that is no number");
+    terminalcore_settings_free(s);
+
+    /* The same as ssh-keygen -lv draws for this fingerprint. */
+    OK(terminalcore_picture(T("582e448c7880bf2fd156082902f239570392439ea7ec99b878c6bdb0cbfdfb24"), &r, NULL) == CODI_OK, "picture"); text_is(r, "323413300000000004253221100000000012532110100000000011411130000000000022012010000000002222001000000000114400101000000001243200200000000022322222100000000");
+    OK(terminalcore_picture(T("zz"), &r, &err) == CODI_ERROR, "not a fingerprint"); terminalcore_text_free(&err);
+
+    merge("a\nb\nc\nd\ne", "a\nB\nc\nd\ne", "a\nb\nc\nD\ne", "a\nB\nc\nD\ne"); merge("a\nb\nc", "a\nb\nc", "a\nx\nc", "a\nx\nc"); merge("a\nb\nc", "a\nx\nc", "a\nb\nc", "a\nx\nc");
+    merge("a\nb\nc", "a\nx\nc", "a\ny\nc", NULL); merge("a\nb\nc", "a\nx\nc", "a\nx\nc", "a\nx\nc"); merge("a\nb\nc\nd", "b\nc\nd", "a\nb\nc\nd\ne", "b\nc\nd\ne");
+    merge("a\nb", "a\n1\nb", "a\n2\nb", NULL); merge("", "x", "", "x"); merge("a\nb\nc\nd\ne\n", "a\nc\nd\ne\n", "a\nb\nc\nd\nE\nf\n", "a\nc\nd\nE\nf\n"); merge("a\nb\nc", "a", "a\nb\nX", NULL);
+    terminalcore_changed(T("a\nb\nc\nd"), T("a\nX\nc\nY"), &n, NULL); OK(n == 2, "two places"); terminalcore_changed(T("a"), T("a"), &n, NULL); OK(n == 0, "no change");
     printf("%d checks of the core, %d failed\n", done, bad);
     return bad != 0;
 }

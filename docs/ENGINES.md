@@ -1,6 +1,6 @@
 # Engines
 
-These parts by others do the work that GoreeCloud should not invent itself. All of them are built here from their original source, never taken as a finished binary. `engines/versions.txt` holds the exact versions and checksums, and `engines/build.sh` stops if a download differs.
+These parts by others do the work that GoreeCloud should not invent itself. The engines in C and Zig are built here from their original source. SnakeYAML Engine comes as a finished library from Maven Central, as is usual for Android. `engines/versions.txt` holds the exact versions and checksums, and `engines/build.sh` stops if a download differs.
 
 | Part | Version | Does | License | Why this version |
 | --- | --- | --- | --- | --- |
@@ -8,6 +8,7 @@ These parts by others do the work that GoreeCloud should not invent itself. All 
 | OpenSSH portable | 10.6p2, November 5, 2026 | The connection | BSD-style | Newest release |
 | OpenSSL, only libcrypto | 3.5.10 LTS, December 1, 2026 | Ciphers for OpenSSH | Apache-2.0 | Newest release of the line with long support |
 | JetBrains Mono | 2.304 | Font of the terminal | OFL-1.1 | Newest release |
+| SnakeYAML Engine | 3.2, October 3, 2026 | Reads YAML files to find mistakes. It never makes objects from them | Apache-2.0 | Newest release |
 | Zig | 0.17.1 | Builds libghostty-vt. Not in the app | MIT | Required by libghostty-vt |
 
 ## How the source was checked
@@ -42,6 +43,7 @@ Checked on December 26, 2026.
 - **OpenSSH 10.6p2:** no open problem found. Its last serious fix concerned servers on musl without PAM. The app has no server.
 - **OpenSSL 3.5.10:** three problems of low severity were published on December 22, 2026, and no newer release was found. CVE-2026-95690 is in DTLS and CVE-2026-120664 is in RFC 3779. Neither is used by OpenSSH. CVE-2026-121481 needs a very large text for `EVP_EncodeBlock`. Update when 3.5.11 appears.
 - **libghostty-vt 1.1.0:** no published problem found.
+- **SnakeYAML Engine 3.2:** none in the OSV database. The app limits the size, the number of levels and the repeats of a file before reading it.
 
 ## Updating
 
@@ -65,6 +67,6 @@ Codi cannot call C yet. So a thin layer in C connects the engine, Codi and Andro
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof in progress |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T18:35:00+00:00 |
+| Last edited | 2026-12-26T23:45:00+00:00 |
