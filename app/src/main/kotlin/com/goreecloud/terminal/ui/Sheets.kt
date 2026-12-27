@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +69,9 @@ fun ChangedComputer(name: String, since: String?, before: HostKey, now: HostKey?
         Words("Its code has changed" + (since?.let { " since $it" } ?: "") + ". Someone may be pretending to be it. It can also mean that the server was set up again.", color = Ink.alarmText)
         Words("Nothing was sent, and your key was not used.", color = Ink.alarmText)
     }
-    Column { for ((label, k) in listOf("Known" to before, "Now" to now)) Row { Words(label, Modifier.width(62.dp), 13.sp, Ink.red, high = 1.6f); Words(k?.groups?.take(24)?.plus("…") ?: "shows none", size = 13.sp, color = Ink.alarmText, high = 1.6f, mono = k != null) } }
+    // As wide as the word needs, also when a person has made all text larger.
+    val wide = with(LocalDensity.current) { 62.sp.toDp() }
+    Column { for ((label, k) in listOf("Known" to before, "Now" to now)) Row { Words(label, Modifier.width(wide), 13.sp, Ink.red, high = 1.6f); Words(k?.groups?.take(24)?.plus("…") ?: "shows none", size = 13.sp, color = Ink.alarmText, high = 1.6f, mono = k != null) } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Push("Don’t connect", Modifier.fillMaxWidth(), Ink.alarmButton, Ink.onAlarm, 56.dp, no); Plain("I set it up again", Modifier.fillMaxWidth(), Color(0xFFFFE4E1), again) }
 }
 

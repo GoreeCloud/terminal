@@ -10,11 +10,15 @@ No version exists yet.
 - Added saved computers, telling servers apart, reading addresses and OpenSSH settings, and opening, checking and saving YAML and other text files. No screens yet.
 - Added the approved drawings of five more screens.
 - Held one session for an hour on a phone with its screen off.
+- Built the approved screens: computer, keys, first connection, changed computer, lost connection, sidebar and the full session header. They are not connected to each other yet, and there is still no app to install.
+- Added the line to a computer: it asks before it trusts, notices a lost signal, tries again by itself and says why a connection did not work. With tmux on the server, the work goes on meanwhile.
+- Fixed: checking a large YAML file took so much memory that Android ended the app. It now reads piece by piece: 4 MB instead of hundreds, and five times as fast.
+- Fixed before it was used: after a new connection, text was written over the old text, and a view that showed another session before kept some of its lines.
 - Fixed before the first merge: the terminal painted over the bar above it, and the clock was dark on a dark ground.
 
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2026-12-27T05:08:48+00:00 |
