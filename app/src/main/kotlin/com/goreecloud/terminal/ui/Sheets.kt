@@ -2,6 +2,8 @@
 package com.goreecloud.terminal.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goreecloud.terminal.ssh.HostKey
+import com.goreecloud.terminal.ssh.Line
 
 /** A question that stands over a session that is just starting. Only its answers lead on. */
 @Composable
@@ -77,14 +82,61 @@ fun ChangedComputer(name: String, since: String?, before: HostKey, now: HostKey?
 
 /** The lower part of the approved drawing "Lost connection" (docs/design/lost-connection.png). It takes the place of the key row. [kept] is false if the server does not keep the session. */
 @Composable
-fun LostConnection(kept: Boolean, next: Int?, retry: () -> Unit, close: () -> Unit) = Column(Modifier.fillMaxWidth().background(Ink.ground).padding(24.dp, 0.dp, 24.dp, 20.dp), Arrangement.spacedBy(16.dp)) {
-    Drawing(342f, 120f, if (kept) "The phone has lost the line, the server goes on working" else "The phone has lost the line to the server") {
-        phone(4f, 8f, 60f, 104f, Ink.button); dots("M78 60h44", Ink.amber, 6f, 13f); dots("M180 60h42", Color(0xFF4A4D56), 6f, 13f); server(236f, 18f, 86f, 38f, 8f, if (kept) Ink.green else Color(0xFF8F939D), Ink.black, .59f)
+fun LostConnection(kept: Boolean, next: Int?, retry: () -> Unit, close: () -> Unit) = NoLine(
+    if (kept) "Your work goes on" else "The signal is gone",
+    if (kept) "The server keeps your session. You come back to this exact place as soon as there is a signal." else "This server can’t keep a session, so what was running there has probably stopped. The text above stays.",
+    { DotsFall(kept) }, "Try now", retry, "Close", close, when (next) { null -> "Waiting for a signal"; 0 -> "Trying now"; 1 -> "Next try in 1 second"; else -> "Next try in $next seconds" })
+
+/** It never came to a session. The same picture as for a lost line, with the reason in words. [keys] leads to the key of this phone. */
+@Composable
+fun NotConnected(name: String, host: String, port: Int, why: Line.Why, retry: () -> Unit, keys: () -> Unit, close: () -> Unit) {
+    val (title, words) = when (why) {
+        Line.Why.NAME -> "Nobody knows this name" to "$host can’t be found. Check the address, and whether your private network is on."
+        Line.Why.REFUSED -> "$name lets nobody in" to "The computer is there, but nothing listens on port $port. SSH may be switched off."
+        Line.Why.TIME -> "$name does not answer" to "It may be switched off, or your private network may be."
+        Line.Why.NO_NETWORK -> "There is no way there" to "This phone has no network that leads to $name."
+        Line.Why.KEY_NOT_ALLOWED -> "$name does not know this phone yet" to "Add the key of this phone to it once. Under Keys, there is a command that does it."
+        Line.Why.SAID_NO -> "The key was not used" to "You did not agree, so nothing was signed."
+        Line.Why.OTHER -> "It did not work" to "If $name said why, it stands above."
     }
+    val key = why == Line.Why.KEY_NOT_ALLOWED
+    NoLine(title, words, { Drawing(342f, 120f, "No line to the server") { phone(4f, 8f, 60f, 104f, Ink.button); dots("M78 60h44", Ink.amber, 6f, 13f); dots("M180 60h42", Color(0xFF4A4D56), 6f, 13f); server(236f, 18f, 86f, 38f, 8f, Color(0xFF8F939D), Ink.black) } },
+        "Try now", retry, if (key) "Keys" else "Close", if (key) keys else close, null)
+}
+@Composable
+private fun NoLine(title: String, words: String, picture: @Composable () -> Unit, first: String, one: () -> Unit, second: String, two: () -> Unit, foot: String?) = Column(Modifier.fillMaxWidth().background(Ink.ground).padding(24.dp, 0.dp, 24.dp, 20.dp), Arrangement.spacedBy(16.dp)) {
+    picture()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Title(title, size = 24.sp); Words(words, color = Ink.soft) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Main(first, Modifier.weight(1f), press = one); Push(second, Modifier.width(112.dp), press = two) }
+    if (foot != null) Words(foot, Modifier.fillMaxWidth(), 14.sp, Ink.quiet, high = 1.4f, align = TextAlign.Center)
+}
+
+/** What is wrong in a file, before it is saved. The approved drawing "Mistake" (docs/design/mistake.png). [old] and [new] show the line before and after. */
+@Composable
+fun MistakeSheet(title: String, words: String, old: String?, new: String?, fix: (() -> Unit)?, edit: () -> Unit, anyway: () -> Unit) = Below("Mistake") {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Title(title, size = 26.sp); Words(words, color = Ink.soft) }
+    if (old != null && new != null) Column(Modifier.horizontalScroll(rememberScrollState())) { Words("-$old", size = 14.sp, color = Ink.red, high = 1.7f, mono = true); Words("+$new", size = 14.sp, color = Ink.green, high = 1.7f, mono = true) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Title(if (kept) "Your work goes on" else "The signal is gone", size = 24.sp)
-        Words(if (kept) "The server keeps your session. You come back to this exact place as soon as there is a signal." else "This server can’t keep a session, so what was running there has probably stopped. The text above stays.", color = Ink.soft)
+        if (fix != null) Main("Fix it and save", Modifier.fillMaxWidth(), 56.dp, fix) else Main("Keep editing", Modifier.fillMaxWidth(), 56.dp, edit)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (fix != null) Push("Keep editing", Modifier.weight(1f), Ink.sheet, high = 50.dp, press = edit); Push("Save anyway", Modifier.weight(1f), Ink.sheet, high = 50.dp, press = anyway) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Main("Try now", Modifier.weight(1f), press = retry); Push("Close", Modifier.width(112.dp), press = close) }
-    Words(when (next) { null -> "Waiting for a signal"; 0 -> "Trying now"; 1 -> "Next try in 1 second"; else -> "Next try in $next seconds" }, Modifier.fillMaxWidth(), 14.sp, Ink.quiet, high = 1.4f, align = TextAlign.Center)
+}
+
+/** Someone else has changed the file. The approved drawing "Clash" (docs/design/clash.png). Without [both], the two changes are at the same place. */
+@Composable
+fun ClashSheet(where: String, time: String?, theirs: Pair<Int, String>, mine: Pair<Int, String>, both: (() -> Unit)?, onlyMine: () -> Unit, onlyTheirs: () -> Unit) = Below("Changed by someone else") {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Title("This file has changed on $where", size = 26.sp)
+        Words("It was saved there${time?.let { " at $it" } ?: ""}, while you were editing. Nothing is overwritten." + if (both == null) " Both changes are at the same place, so only one can stay." else "", color = Ink.soft)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { for ((label, l, c) in listOf(Triple("There now", theirs, Ink.blue), Triple("Yours", mine, Ink.gold))) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Words("$label, line ${l.first}", size = 14.sp, color = Ink.quiet, high = 1.4f); Words(l.second.trim().take(200).ifEmpty { "nothing" }, size = 14.sp, color = c, high = 1.6f, mono = l.second.isNotBlank()) } }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (both != null) Main("Keep both changes", Modifier.fillMaxWidth(), 56.dp, both)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Push("Only mine", Modifier.weight(1f), Ink.sheet, high = 50.dp, press = onlyMine); Push("Only theirs", Modifier.weight(1f), Ink.sheet, high = 50.dp, press = onlyTheirs) }
+    }
+}
+/** A question over the editor. What lies behind it can be seen but not touched. */
+@Composable
+private fun Below(title: String, inner: @Composable () -> Unit) = Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }) {
+    Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(10.dp).widthIn(max = 560.dp).clip(RoundedCornerShape(36.dp)).background(Ink.raised).semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(24.dp, 26.dp, 24.dp, 18.dp), Arrangement.spacedBy(16.dp)) { inner() }
 }

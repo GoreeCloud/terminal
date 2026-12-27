@@ -3,6 +3,7 @@ package com.goreecloud.terminal.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,16 +21,24 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -60,6 +69,7 @@ internal object Ink {
     val text = Color(0xFFF1F2F5); val soft = Color(0xFFCCD0D8); val quiet = Color(0xFFB9BDC6); val faint = Color(0xFF8F939D)
     val amber = Color(0xFFFFB454); val onAmber = Color(0xFF2B1600); val gold = Color(0xFFFFC67D)
     val green = Color(0xFFA9DDB9); val red = Color(0xFFFFB4AB); val blue = Color(0xFFB9CDF5); val white = Color(0xFFF5F6F8); val black = Color(0xFF16171B)
+    val field = Color(0xFF1F2126); val sheet = Color(0xFF3A3D45); val dim = Color(0xFF6E727C)
     val alarm = Color(0xFF33161C); val alarmText = Color(0xFFF0CFCB); val alarmButton = Color(0xFFFFDAD5); val onAlarm = Color(0xFF4A0F0A)
 }
 internal fun Saved.Color.ink() = when (this) { Saved.Color.GREEN -> Ink.green; Saved.Color.RED -> Ink.red; Saved.Color.BLUE -> Ink.blue; Saved.Color.YELLOW -> Color(0xFFF2DC8C); Saved.Color.VIOLET -> Color(0xFFD8C2F3); Saved.Color.GREY -> Color(0xFFC9CED9) }
@@ -69,6 +79,8 @@ internal object Lines {
     const val BACK = "m15 5-7 7 7 7"; const val NEXT = "m9 6 6 6-6 6"; const val MENU = "M4 7h16M4 12h10M4 17h16"
     const val COPY = "M12 9h5a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM15 5.500A2.500 2.500 0 0 0 12.500 4h-6A2.500 2.500 0 0 0 4 6.500v6A2.500 2.500 0 0 0 5.500 15"
     const val SETTINGS = "M4 7h9M19 7h1M4 17h1M11 17h9M18.600 7a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 1 1 5.200 0M10.600 17a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 1 1 5.200 0"
+    const val FIND = "M17 11a6 6 0 1 1-12 0 6 6 0 1 1 12 0M16 16l4 4"; const val CLOSE = "M7 7l10 10M17 7 7 17"; const val DONE = "m5 12.500 4.500 4.500L19 7.500"; const val PLUS = "M12 5v14M5 12h14"
+    const val LESS_IN = "M20 5v14M15 12H4m4-4-4 4 4 4"; const val MORE_IN = "M4 5v14M9 12h11m-4-4 4 4-4 4"; const val UNDO = "M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-3"; const val AGAIN = "m16 5 4 4-4 4M20 9H10a5.500 5.500 0 0 0 0 11h3"
     const val MORE = "M12 5.500v.1M12 12v.1M12 18.500v.1"
 }
 
@@ -93,7 +105,7 @@ internal object Lines {
 @Composable internal fun Plain(text: String, modifier: Modifier = Modifier, ink: Color = Ink.text, press: () -> Unit) =
     Box(modifier.defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = press).padding(horizontal = 12.dp), Alignment.Center) { Words(text, color = ink, weight = FontWeight.SemiBold, high = 1.3f, align = TextAlign.Center) }
 
-/** One line of a list: a name, what it is set to, and what a tap does. */
+/** One line of a list: a name, what it is set to, and what a tap does. Without [press], it only tells. */
 @Composable internal fun Item(name: String, value: String, mono: Boolean = false, color: Color = Ink.quiet, last: Boolean = false, press: (() -> Unit)?) = Under(last) {
     Row((if (press != null) Modifier.clickable(role = Role.Button, onClick = press) else Modifier).fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Words(name, weight = FontWeight.Medium, high = 1.35f); Words(value, size = if (mono) 13.sp else 14.sp, color = color, high = 1.4f, mono = mono) }
@@ -107,6 +119,17 @@ internal object Lines {
     }
 }
 @Composable private fun Under(last: Boolean, inner: @Composable () -> Unit) = Column { inner(); if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.line)) }
+
+/** A place to write one line. [wrong] says what is not right with it and takes the place of the name. */
+@Composable internal fun Field(name: String, value: String, modifier: Modifier = Modifier, wrong: String? = null, mono: Boolean = true, keys: KeyboardOptions = KeyboardOptions.Default, done: () -> Unit = {}, change: (String) -> Unit) {
+    var here by remember { mutableStateOf(false) }
+    Column(modifier, Arrangement.spacedBy(6.dp)) {
+        Words(wrong ?: name, size = 14.sp, color = if (wrong != null) Ink.red else Ink.quiet, high = 1.4f)
+        BasicTextField(value, { v -> change(v.replace("\n", "")) }, Modifier.fillMaxWidth().onFocusChanged { here = it.isFocused }.semantics { contentDescription = if (wrong != null) "$name. $wrong" else name },
+            textStyle = TextStyle(Ink.text, if (mono) 16.sp else 17.sp, fontFamily = if (mono) Mono else null), singleLine = true, keyboardOptions = keys.copy(autoCorrectEnabled = false), keyboardActions = KeyboardActions { done() }, cursorBrush = SolidColor(Ink.amber),
+            decorationBox = { inner -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp)).background(Ink.field).border(2.dp, if (here) Ink.amber else if (wrong != null) Ink.red else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.CenterStart) { inner() } })
+    }
+}
 
 /** A drawing on a grid of [w] by [h], as large as there is room. */
 @Composable internal fun Drawing(w: Float, h: Float, says: String?, modifier: Modifier = Modifier, draw: DrawScope.() -> Unit) =

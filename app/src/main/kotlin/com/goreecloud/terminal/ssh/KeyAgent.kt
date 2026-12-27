@@ -11,20 +11,23 @@ import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
+import java.security.Signature
 import kotlin.concurrent.thread
 
 /**
  * Answers ssh when it needs a signature (the SSH agent protocol, draft-ietf-sshm-ssh-agent). It knows one key, for one
- * connection, and does two things: name the key, and sign with it. Everything else is refused, such as adding keys.
+ * connection, and does two things: name the key, and sign with it. [allow] asks the person first, if the key wants that. Everything else is refused, such as adding keys.
  * The socket is a file in this app's own folder, and the system says which app is on the other side.
  */
-class KeyAgent(private val key: DeviceKey, private val path: File, private val allow: () -> Boolean = { true }) : Closeable {
+class KeyAgent(private val key: DeviceKey, private val path: File, private val allow: (Signature) -> Boolean = { true }) : Closeable {
     private val bound = LocalSocket(LocalSocket.SOCKET_STREAM)
     private val server: LocalServerSocket
     @Volatile private var open = true
     /** How often the key was used. */
     @Volatile var used = 0; private set
     @Volatile var refused = 0; private set
+    /** True if the person said no since this was last set to false. */
+    @Volatile var saidNo = false
 
     init {
         require(path.path.length < 100) { "the path of a socket has to be short" }
@@ -60,7 +63,9 @@ class KeyAgent(private val key: DeviceKey, private val path: File, private val a
                 val d = DataInputStream(m.inputStream(1, m.size - 1))
                 fun part(): ByteArray { val n = d.readInt(); require(n in 0..d.available()); return ByteArray(n).also(d::readFully) }
                 val which = part(); val data = part(); d.readInt(); require(d.available() == 0)
-                if (!which.contentEquals(key.blob) || !allow()) no() else { val sig = key.sign(data); used++; DeviceKey.wire { byte(SIGNED); part(sig) } }
+                if (!which.contentEquals(key.blob)) return no()
+                val with = key.begin()
+                if (!allow(with)) { saidNo = true; no() } else { val sig = key.sign(data, with); used++; DeviceKey.wire { byte(SIGNED); part(sig) } }
             }
             else -> no()
         }

@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.goreecloud.terminal
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import java.io.File
+
+/** Uses the screen the way a screen reader does: it finds things by their words and presses them. */
+object Finger {
+    private val tool = InstrumentationRegistry.getInstrumentation(); private val context get() = tool.targetContext
+    fun nodes(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { nodes(n.getChild(it)) }
+    fun words(n: AccessibilityNodeInfo): String = nodes(n).flatMap { listOfNotNull(it.text, it.contentDescription) }.joinToString(" ")
+    fun says(text: String) = nodes().any { text in (it.text ?: "") || text in (it.contentDescription ?: "") }
+    fun waits(text: String, seconds: Int = 30) = until("$text on the screen, there is: ${nodes().mapNotNull { it.text ?: it.contentDescription }.take(30)}", seconds) { says(text) }
+    // The smallest thing with these words: a list also has the words of what is in it.
+    private fun find(text: String): AccessibilityNodeInfo? { val all = nodes().filter { it.isClickable && it.isEnabled && text in words(it) }; return all.filter { it.isVisibleToUser }.minByOrNull { words(it).length } ?: all.minByOrNull { words(it).length } }
+    /** Scrolls until [text] can be pressed. */
+    fun reach(text: String): AccessibilityNodeInfo {
+        until("$text can be pressed", 10) { find(text) != null || nodes().any { it.isScrollable } }
+        for (i in 0..8) { if (find(text)?.isVisibleToUser == true) break; nodes().filter { it.isScrollable }.forEach { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }; Thread.sleep(250) }
+        return find(text) ?: throw AssertionError("$text can't be pressed, there is: ${nodes().filter { it.isClickable }.map(::words)}")
+    }
+    fun press(text: String) { reach(text).performAction(AccessibilityNodeInfo.ACTION_CLICK); tool.waitForIdleSync(); Thread.sleep(300) }
+    /** Fills the field with this name. */
+    fun write(field: String, text: String) {
+        fun f() = nodes().firstOrNull { it.isEditable && (field in (it.contentDescription ?: "") || field in (it.hintText ?: "")) }
+        until("a field named $field, there is: ${nodes().filter { it.isEditable }.map { "${it.contentDescription} ${it.text}" }}", 10) { f() != null }
+        f()!!.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }); tool.waitForIdleSync(); Thread.sleep(300)
+    }
+    /** Everything that can be pressed has words and is large enough for a finger. What is cut off by the edge of the screen is left out. */
+    fun sizes(where: String) {
+        val m = context.resources.displayMetrics; val d = m.density; val r = Rect()
+        for (n in nodes().filter { it.isClickable && it.isVisibleToUser }) {
+            n.getBoundsInScreen(r); val label = words(n); assertTrue("a button without words on $where", label.isNotBlank() || n.isEditable)
+            assertTrue("$label on $where is too small: ${r.width() / d} x ${r.height() / d}", (r.width() >= 47.5f * d || r.left <= 24 * d || r.right >= m.widthPixels - 24 * d) && (r.height() >= 47.5f * d || r.bottom >= m.heightPixels - 90 * d || r.top < 60 * d))
+        }
+    }
+    fun picture(name: String) = File(context.filesDir, "pictures").run { mkdirs(); File(this, "$name.png").outputStream().use { tool.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) } }
+}

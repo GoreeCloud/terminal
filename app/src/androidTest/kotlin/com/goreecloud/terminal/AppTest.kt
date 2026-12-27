@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.goreecloud.terminal
+
+import android.content.Intent
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.goreecloud.terminal.engine.Frame
+import com.goreecloud.terminal.engine.Keys
+import com.goreecloud.terminal.ssh.DeviceKey
+import com.goreecloud.terminal.ssh.HostKey
+import com.goreecloud.terminal.ssh.Line
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.Base64
+
+/** The whole app, used the way a person uses it, against the throwaway server. */
+@RunWith(AndroidJUnit4::class)
+class AppTest {
+    private val args = InstrumentationRegistry.getArguments(); private val tool = InstrumentationRegistry.getInstrumentation(); private val context = tool.targetContext
+    private val desk get() = (context.applicationContext as App).desk
+    private fun <T> main(w: () -> T): T { var r: T? = null; tool.runOnMainSync { r = w() }; @Suppress("UNCHECKED_CAST") return r as T }
+    private fun shell(c: String): String = ParcelFileDescriptor.AutoCloseInputStream(tool.uiAutomation.executeShellCommand(c)).bufferedReader().readText()
+    private fun run(text: String, answer: String) { val s = main { desk.open.last().line!!.session!! }; s.type(text); s.key(Keys.ENTER); until("$answer, there is ${s.lines(Frame())}") { s.lines(Frame()).any { it.trim() == answer } } }
+
+    @Test fun fromTheFirstStartToAMendedFile() {
+        assumeTrue(args.getString("host") != null); val host = args.getString("host")!!; val port = args.getString("port")!!; val user = args.getString("user")!!; val name = "terminal-proof-${System.nanoTime()}.yaml"
+        Desk.KEY = "proof"; DeviceKey.find("proof") ?: DeviceKey.make("proof", ask = false)
+        if (Build.VERSION.SDK_INT >= 33) tool.uiAutomation.grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
+        val a = tool.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); tool.runOnMainSync { a.setShowWhenLocked(true) }
+        try {
+            // A computer that nobody has met.
+            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port $user@$host"); Finger.write("What you call it", "Home Server"); Finger.press("Save and connect")
+            Finger.waits("Is this really Home Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!)).code })
+            Finger.press("It matches"); until("the session, it is ${main { desk.open.map { it.state.javaClass.simpleName } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
+            run("echo hi\$((1+1))", "hi2"); Finger.waits("Connected"); assertTrue("Android knows that a session is open", "Keep" in shell("dumpsys activity services ${context.packageName}"))
+            // A new YAML file with a mistake.
+            Finger.press("Session options"); Finger.waits("While you work"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
+            fun write(t: String) { val n = Finger.nodes().first { it.className == "android.widget.EditText" && it.isEditable }; n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t) }); Thread.sleep(400) }
+            write("app:\n  image: a:1\n   port: 80\n  name: x\n"); Finger.press("Save"); Finger.waits("one space too far in"); Finger.picture("app-mistake"); Finger.press("Fix it and save"); Finger.waits("saved")
+            run("clear; md5sum < $name", md5("app:\n  image: a:1\n  port: 80\n  name: x\n") + "  -")
+            // Someone else changes another line meanwhile.
+            run("sed -i s/a:1/a:2/ $name; echo done1", "done1"); write("app:\n  image: a:1\n  port: 80\n  name: y\n"); Finger.press("Save"); Finger.waits("This file has changed on Home Server"); assertTrue(Finger.says("image: a:2") && Finger.says("name: y")); Finger.picture("app-clash"); Finger.press("Keep both changes"); Finger.waits("saved")
+            run("clear; md5sum < $name; rm $name", md5("app:\n  image: a:2\n  port: 80\n  name: y\n") + "  -")
+            // Back to the session, and to the list. A tap on a computer goes there at once.
+            repeat(3) { Finger.press("Back") }; Finger.waits("Connected"); Finger.press("Open sessions and computers"); Finger.waits("Open now"); Finger.sizes("the list"); Finger.picture("app-list"); assertEquals("its files are closed again", 1, main { desk.open.size })
+            Finger.press("Close the list"); main { desk.open.last().line!!.session!!.run { type("exit"); key(Keys.ENTER) } }; until("the session ends") { main { desk.open.isEmpty() } }; Finger.waits("New session"); Finger.press("Home Server"); until("there again with one tap", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
+        } catch (e: AssertionError) { Finger.picture("app-broken"); throw e }
+        finally { main { desk.closeAll() }; until("the service ends", 15) { "ServiceRecord" !in shell("dumpsys activity services ${context.packageName}") }; a.finish(); tool.waitForIdleSync() }
+    }
+    /** What stands on the app's icon only works with the word that this app put there. */
+    @Test fun onlyItsOwnShortcuts() {
+        Desk.KEY = "proof"; main { desk }; until("the list") { main { desk.loaded } }; val c = main { desk.computers.firstOrNull() }; assumeTrue(c != null)
+        assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c!!.id)) }); assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c!!.id).putExtra("way", "guess")) })
+        val m = context.getSystemService(android.content.pm.ShortcutManager::class.java); val s = m.dynamicShortcuts.single(); assertEquals("Home Server", s.shortLabel)
+    }
+    /** An OpenSSH settings file from another computer. */
+    @Test fun bringsComputers() {
+        Desk.KEY = "proof"; main { desk }; until("the list") { main { desk.loaded } }; var r: Desk.Brought? = null
+        val t = "Host vps-one\n  HostName vps.example\n  User sam\n  Port 2222\nHost nobody\n  HostName x.example\nHost again\n  HostName VPS.example\n  User sam\n  Port 2222\n"
+        main { desk.bring(t) { r = it } }; until("it is read") { r != null }; assertEquals(1, r!!.added); assertEquals(1, r!!.there); assertEquals(listOf("nobody"), r!!.without)
+        val c = main { desk.computers.find { it.name == "Vps One" } }; assertNotNull(c); assertEquals(2222, c!!.to.port); main { desk.forget(c) }; until("it is gone") { main { desk.computers.none { it.name == "Vps One" } } }
+    }
+    private fun md5(t: String) = java.security.MessageDigest.getInstance("MD5").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
+}

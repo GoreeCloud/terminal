@@ -55,7 +55,7 @@ jobs:
         with: { gradle-version: "9.5.0" }
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null'
       - run: gradle :app:assembleDebug :app:assembleDebugAndroidTest
-      - run: gradle :app:lintDebug :app:assembleRelease
+      - run: gradle :app:lintDebug :app:assemblePreview
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: apk, path: "app/build/outputs/apk/**/*.apk", retention-days: 7 }
       - name: Start Android

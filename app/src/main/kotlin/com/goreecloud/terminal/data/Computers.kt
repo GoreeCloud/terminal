@@ -38,6 +38,8 @@ class Computers(context: Context, file: String = "computers.db") : AutoCloseable
         check(db.writableDatabase.update("computer", v, "id = ?", arrayOf(s.id.toString())) == 1) { "this computer is no longer in the list" }
         return s.copy(name = s.name.trim())
     }
+    /** Remembers that it was used just now, without touching anything else. */
+    fun used(id: Long, at: Long) { db.writableDatabase.update("computer", ContentValues().apply { put("used", at) }, "id = ?", arrayOf(id.toString())) }
     fun forget(id: Long) { db.writableDatabase.delete("computer", "id = ?", arrayOf(id.toString())) }
     override fun close() = db.close()
 

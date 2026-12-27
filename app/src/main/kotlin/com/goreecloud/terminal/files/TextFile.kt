@@ -8,7 +8,7 @@ import java.nio.charset.CodingErrorAction
 import java.security.SecureRandom
 
 /** A text file on another computer that is open for editing. [text] always has plain line ends. What the file had comes back when it is saved. */
-class TextFile private constructor(private val sftp: Sftp, val path: String, val writable: Boolean, private var original: ByteArray, private val shape: Shape) {
+class TextFile private constructor(private var sftp: Sftp, val path: String, val writable: Boolean, private var original: ByteArray, private val shape: Shape) {
     val name = path.substringAfterLast('/')
     /** The text as it was opened or last saved. */
     var text = shape.read(original); private set
@@ -17,6 +17,8 @@ class TextFile private constructor(private val sftp: Sftp, val path: String, val
         fun read(b: ByteArray): String = strict(b).removePrefix(MARK).let { if (windows) it.replace("\r\n", "\n") else it }
         fun write(t: String): ByteArray = ((if (mark) MARK else "") + if (windows) t.replace("\n", "\r\n") else t).toByteArray()
     }
+    /** The connection was made anew, so it goes on over [to]. */
+    internal fun moved(to: Sftp) { sftp = to }
     sealed interface Saved {
         data object Done : Saved
         /** Someone else has changed the file since it was opened. Nothing was written. [both] joins the two, if they are in different places. */

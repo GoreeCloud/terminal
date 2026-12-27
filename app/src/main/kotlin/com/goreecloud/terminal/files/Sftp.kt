@@ -94,6 +94,8 @@ class Sftp internal constructor(private val ssh: Process, private val said: File
             sync(h)
         } finally { done(h) }
     }
+    /** How many things are in a folder, or null if it may not be opened. */
+    fun count(path: String): Int? = try { list(path).size } catch (e: Refused) { null }
     fun remove(path: String) { ask(13, 101) { text(path) } }
 
     private fun open(path: String, how: Int, mode: Int? = null) = ask(3, 102) { text(path); writeInt(how); if (mode == null) writeInt(0) else { writeInt(4); writeInt(mode) } }.bytes()
