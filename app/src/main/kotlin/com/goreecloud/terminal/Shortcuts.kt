@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.createBitmap
 import com.goreecloud.terminal.data.Saved
 import com.goreecloud.terminal.ui.ink
 
@@ -28,7 +29,7 @@ internal object Shortcuts {
         } catch (e: RuntimeException) { /* Android limits how often this may change. The next change brings it up to date. */ }
     }
     private fun picture(s: Saved): Bitmap {
-        val n = 216; val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(s.color.ink().toArgb())
+        val n = 216; val b = createBitmap(n, n); val c = Canvas(b); c.drawColor(s.color.ink().toArgb())
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF16171B.toInt(); textSize = 84f; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
         c.drawText(s.name.take(1).uppercase(), n / 2f, n / 2f - (p.ascent() + p.descent()) / 2, p); return b
     }

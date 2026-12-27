@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import com.goreecloud.terminal.core.Address
 import com.goreecloud.terminal.core.Settings
 import com.goreecloud.terminal.data.Computers
@@ -179,7 +180,7 @@ class Desk(private val app: Application) {
     private fun shortcuts() = Shortcuts.set(app, computers.sortedByDescending { it.used }, mark("way"))
     fun fromShortcut(i: Intent): Saved? = if (i.getStringExtra("way") != mark("way")) null else computers.find { it.id == i.getLongExtra("computer", 0) }
     /** A random word that is made once. "phone" tells the sessions of this phone from those of another one. "way" proves that a shortcut came from this app. */
-    private fun mark(which: String = "phone"): String = notes.getString(which, null) ?: ByteArray(if (which == "way") 16 else 4).also(java.security.SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }.also { notes.edit().putString(which, it).apply() }
+    private fun mark(which: String = "phone"): String = notes.getString(which, null) ?: ByteArray(if (which == "way") 16 else 4).also(java.security.SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }.also { notes.edit { putString(which, it) } }
 
     companion object {
         private val SHORT = setOf("vps", "nas", "pc", "tv", "db", "dns", "vpn", "ai", "vm")

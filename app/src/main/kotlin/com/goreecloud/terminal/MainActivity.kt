@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.content.edit
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity(), Asks {
     override fun notices() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; notice.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     private var asked: Boolean
         get() = getPreferences(MODE_PRIVATE).getBoolean("notices", false)
-        set(v) { getPreferences(MODE_PRIVATE).edit().putBoolean("notices", v).apply() }
+        set(v) { getPreferences(MODE_PRIVATE).edit { putBoolean("notices", v) } }
     override fun pickSettings() = pick.launch(arrayOf("*/*"))
     private fun bring(uri: android.net.Uri) {
         val text = try { contentResolver.openInputStream(uri)?.use { s -> val b = ByteArray(1_000_001); var n = 0; while (n < b.size) { val r = s.read(b, n, b.size - n); if (r < 0) break; n += r }; if (n > 1_000_000) null else String(b, 0, n) } } catch (e: IOException) { null } catch (e: SecurityException) { null }
