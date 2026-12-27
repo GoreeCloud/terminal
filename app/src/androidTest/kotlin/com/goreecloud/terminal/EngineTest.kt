@@ -41,6 +41,18 @@ class EngineTest {
         assertEquals("a wide letter takes two cells", Frame.WIDE, f.flags(13, 1) and Frame.WIDE); assertEquals(Frame.SKIP, f.flags(14, 1) and Frame.SKIP)
         assertFalse("nothing new, so nothing to draw", s.draw(f))
     }
+    /** A view that is new, or that showed another session before, gets every line and not only those that changed. */
+    @Test fun aNewViewSeesEverything() = shell("printf 'one\\ntwo\\n'; sleep 30").use { a -> shell("printf 'red\\n'; sleep 30").use { b ->
+        val f = Frame(); until("the text") { "two" in a.lines(f) }
+        assertEquals(listOf("one", "two"), a.lines(Frame()).take(2)); until("the other session") { "red" in b.lines(f) }; assertEquals(listOf("red", ""), b.lines(f).take(2)); assertEquals(listOf("one", "two"), a.lines(f).take(2))
+    } }
+    /** A new program takes over, such as a new connection. What the old one printed stays above, even if it was in the middle of an editor. */
+    @Test fun anotherProgramTakesOver() {
+        for ((end, last) in listOf("" to "two", "\\033[?1049h\\033[2J\\033[Hvim\\033[?25l\\033[2;5r\\033[1m" to "two")) shell("printf 'one\\n$last\\n$end'; exit 1").use { s ->
+            until("the end") { s.exit != null }; s.again(Program.start(listOf("/system/bin/sh", "-c", "printf 'new\\n'; stty size; sleep 30"), ENV, 60, 20))
+            until("the new program, there is ${s.lines(Frame())}") { "20 60" in s.lines(Frame()) }; assertEquals(listOf("one", "two", "new", "20 60"), s.lines(Frame()).filter(String::isNotEmpty)); assertTrue("the cursor is back", Frame().let { s.draw(it); it.cursorX >= 0 }); assertEquals(null, s.exit)
+        }
+    }
     @Test fun lettersMadeOfSeveral() = shell("printf 'e\\314\\201 x\\n'; sleep 30").use { s -> val f = Frame(); until("the text") { s.shows(f, "x") }; assertEquals("e\u0301 x", f.text(0)) }
     @Test fun typesIntoAShell() = shell().use { s ->
         val f = Frame(); until("a prompt") { s.shows(f, "$") }

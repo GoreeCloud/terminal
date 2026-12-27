@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.goreecloud.terminal.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.goreecloud.terminal.data.Saved
+
+/** One line of the sidebar: an open session or a computer. [says] stands below the name. */
+class Entry(val computer: Saved, val says: String, val here: Boolean = false, val press: () -> Unit)
+
+/** The approved drawing "Sidebar" (docs/design/sidebar.png). It lies over the session, and a tap beside it closes it. */
+@Composable
+fun Sidebar(open: List<Entry>, computers: List<Entry>, close: () -> Unit, new: () -> Unit, settings: () -> Unit) = Box(Modifier.fillMaxSize()) {
+    BackHandler(onBack = close)
+    Box(Modifier.fillMaxSize().background(Color(0x73000000)).pointerInput(close) { detectTapGestures { close() } }.semantics { contentDescription = "Close the list"; onClick { close(); true } })
+    Column(
+        Modifier.safeDrawingPadding().padding(10.dp, 8.dp, 10.dp, 10.dp).widthIn(max = 318.dp).fillMaxHeight().clip(RoundedCornerShape(36.dp)).background(Color(0xFF282A30))
+            .pointerInput(Unit) { detectTapGestures {} }.semantics { paneTitle = "Sessions and computers" }.padding(14.dp, 22.dp, 14.dp, 14.dp), Arrangement.spacedBy(14.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp)) { Drawing(108f, 108f, null) { box(0f, 0f, 108f, 108f, 26f, Ink.button); stroke("M25 30 50 54 25 78", Ink.white, 14f); box(64f, 23f, 25f, 62f, 6f, Ink.amber) } }
+            Title("Terminal", size = 22.sp)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) { if (open.isNotEmpty()) Part("Open now", open); if (computers.isNotEmpty()) Part("Computers", computers) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Main("New session", Modifier.weight(1f), 52.dp, new); Round(Lines.SETTINGS, "Settings", Ink.off, 52.dp, settings) }
+    }
+}
+@Composable
+private fun Part(title: String, entries: List<Entry>) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Words(title, Modifier.padding(10.dp, 0.dp, 10.dp, 6.dp), 13.sp, Color(0xFFBFC3CC), FontWeight.SemiBold, 1.4f)
+    for (e in entries) Row(
+        Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(20.dp)).background(if (e.here) Color(0xFF484B54) else Color.Transparent).clickable(role = Role.Button, onClick = e.press).semantics { selected = e.here }.padding(12.dp, 8.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(e.computer.color.ink()), Alignment.Center) { Words(e.computer.name.take(1).uppercase(), size = 15.sp, color = Ink.black, weight = FontWeight.Bold, high = 1.2f) }
+        Column(Modifier.weight(1f)) { Words(e.computer.name, size = 15.sp, weight = FontWeight.SemiBold, high = 1.35f); Words(e.says, size = 13.sp, color = Color(0xFFBFC3CC), high = 1.35f) }
+    }
+}

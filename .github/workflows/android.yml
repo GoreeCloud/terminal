@@ -72,7 +72,7 @@ jobs:
           timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: Run the proof against a disposable server
         run: |
-          sudo apt-get install -y openssh-server > /dev/null; sudo mkdir -p /run/sshd
+          sudo apt-get install -y openssh-server tmux > /dev/null; sudo mkdir -p /run/sshd
           PICTURES="$RUNNER_TEMP/pictures" ci/proof.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

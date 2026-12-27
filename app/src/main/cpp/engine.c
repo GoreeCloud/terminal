@@ -162,7 +162,7 @@ JNIEXPORT void JNICALL Java_com_goreecloud_terminal_engine_Native_scroll(JNIEnv 
 #define FLAG_BG 64
 static uint32_t rgb(GhosttyColorRgb c) { return (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b; }
 
-JNIEXPORT jint JNICALL Java_com_goreecloud_terminal_engine_Native_frame(JNIEnv *e, jclass c, jlong h, jobject buffer) {
+JNIEXPORT jint JNICALL Java_com_goreecloud_terminal_engine_Native_frame(JNIEnv *e, jclass c, jlong h, jobject buffer, jboolean all) {
     (void)c;
     struct term *s = of(h);
     uint32_t *o = (*e)->GetDirectBufferAddress(e, buffer);
@@ -173,6 +173,7 @@ JNIEXPORT jint JNICALL Java_com_goreecloud_terminal_engine_Native_frame(JNIEnv *
     ghostty_render_state_get(s->rs, GHOSTTY_RENDER_STATE_DATA_COLS, &cols);
     ghostty_render_state_get(s->rs, GHOSTTY_RENDER_STATE_DATA_ROWS, &rows);
     ghostty_render_state_get(s->rs, GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty);
+    if (all) dirty = GHOSTTY_RENDER_STATE_DIRTY_FULL; // for someone who has not seen the lines that did not change
     size_t line = 1 + 3 * (size_t)cols, extra = HEAD + line * rows, start = extra;
     if ((jlong)extra > cap) return -2;
     GhosttyRenderStateCursor cur; ghostty_sized_init(&cur, sizeof cur);

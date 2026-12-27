@@ -37,6 +37,16 @@ class Ssh(context: Context) {
         if (command != null) argv += command
         return Program.start(argv, surroundings, cols, rows)
     }
+    /**
+     * What the server runs for a session. With tmux, the work goes on when the line breaks, and the same [name] leads back
+     * to it. Which of the two it is comes back as a sign that only this app reads. [token] keeps other output from posing as it.
+     */
+    internal fun shell(name: String, token: String, keep: Boolean): String {
+        require(listOf(name, token).all { it.matches(Regex("[A-Za-z0-9-]+")) }) { "this name would be read as a command" }
+        fun sign(w: String) = "printf \"\\033]7700;$token;$w\\007\""
+        val plain = "${sign("plain")}; exec \"\${SHELL:-/bin/sh}\" -l"
+        return "exec sh -c '" + (if (keep) "if command -v tmux >/dev/null 2>&1; then ${sign("kept")}; exec tmux -u new-session -A -s $name; fi; " else "") + plain + "'"
+    }
     /** Opens the files of a computer. The same rules hold as for a session. */
     fun files(to: Computer, agent: File): Sftp =
         File.createTempFile("said", null, home).let { said -> Sftp(start(said, listOf("-F", written(agent).path, "-T", "-p", to.port.toString(), "-l", to.user, "-s", "--", to.host, "sftp")), said) }
