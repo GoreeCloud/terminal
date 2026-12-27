@@ -61,10 +61,12 @@ class StoreTest {
         known.forget(server); assertNull(known.find(server)); assertEquals(other, known.find(far))
         assertNull("another port is another computer", known.find(Computer("other.example", 23, "x"))); assertEquals("capitals make no difference", other, known.find(Computer("Other.Example", 22, "x")))
     }
+    /** Programs that end while they are listened to must never take the app with them. This once happened now and then. */
+    @Test fun manyLooks() { assumeTrue(args.getString("host") != null); repeat(60) { i -> assertTrue("$i", known.look(server) is Look.New) }; repeat(20) { i -> assertEquals("$i", Look.Why.REFUSED, (known.look(Computer(server.host, 1, "x")) as Look.Unreachable).why) } }
     @Test fun computersThatDoNotAnswer() {
         assumeTrue(args.getString("host") != null)
         assertEquals(Look.Why.REFUSED, (known.look(Computer(server.host, 1, "x")) as Look.Unreachable).why)
         assertEquals(Look.Why.NAME, (known.look(Computer("nobody.invalid", 22, "x")) as Look.Unreachable).why)
-        assertEquals("nothing is left behind", listOf("known_hosts"), ssh.knownHosts.parentFile!!.list()!!.filter { it.startsWith("look") || it.startsWith("known") })
+        assertEquals("nothing is left behind", listOf("known_hosts"), ssh.knownHosts.parentFile!!.list()!!.filter { it.startsWith("look") || it.startsWith("said") || it.startsWith("known") })
     }
 }
