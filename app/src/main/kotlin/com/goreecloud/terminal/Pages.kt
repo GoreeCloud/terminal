@@ -273,7 +273,8 @@ private fun Write(desk: Desk, nav: Nav, d: Doc) {
             MistakeSheet(title, text, a?.replace("\t", "⇥"), b, fixed?.let { f -> { d.save(f) } }, { d.mistake = null; view.keyboard() }) { d.save(anyway = true) }
         })
         clash != null -> ({
-            fun line(t: String, n: Int) = (n + 1) to t.split('\n').getOrElse(n) { "" }
+            // The core counts lines from 1.
+            fun line(t: String, n: Int) = maxOf(1, n) to t.split('\n').getOrElse(n - 1) { "" }
             ClashSheet(c.name, d.changedAt.takeIf { it > 0 }?.let { clock(it * 1000) }, line(clash.theirs, clash.theirsAt), line(d.text, clash.mineAt), clash.both?.let { b -> { d.save(b, over = clash.theirs) } }, { d.save(over = clash.theirs) }) { d.takeTheirs() }
         })
         else -> null
