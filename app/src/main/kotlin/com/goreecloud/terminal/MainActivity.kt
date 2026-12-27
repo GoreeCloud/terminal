@@ -30,16 +30,16 @@ class MainActivity : ComponentActivity(), Asks {
     private val notice = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) desk.work { bring(uri) } }
 
-    override fun onCreate(saved: Bundle?) {
-        super.onCreate(saved)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         // The app is always dark, so the clock and the signs beside it are always light.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         // What a server prints is nobody's business in the list of recent apps. Before Android 13, only the whole window can be kept out of it.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent { Pages(desk, nav, this) }
-        if (saved == null) take(intent)
+        if (savedInstanceState == null) take(intent)
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); take(intent) }
     /** A computer that was chosen on the app's icon. */
     private fun take(i: Intent?) {
         if (i == null || !i.hasExtra("computer")) return

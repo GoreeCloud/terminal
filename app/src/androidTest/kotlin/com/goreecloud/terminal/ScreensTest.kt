@@ -108,7 +108,8 @@ class ScreensTest {
         Finger.press("Blue"); press("Save and connect", "Home Server sam@home-server.example:2222 BLUE"); press("Key", "keys")
     }) { AddScreen(null, Saved.Color.GREEN, "This phone, asks for your fingerprint", act("back"), act("keys")) { did += "${it.name} ${it.to.user}@${it.to.host}:${it.to.port} ${it.color}" } }
     @Test fun files() {
-        val now = System.currentTimeMillis() / 1000; fun f(n: String, size: Long, mode: Int = 420, ago: Long = 300) = Entry2(n, false, false, size, mode, now - ago); fun d(n: String, mode: Int = 493) = Entry2(n, true, false, 0, mode, now)
+        val now = System.currentTimeMillis() / 1000; fun f(n: String, size: Long, mode: Int = 420, ago: Long = 300) = Entry2(n, false, false, size, mode, now - ago)
+        fun d(n: String, mode: Int = 493) = Entry2(n, true, false, 0, mode, now)
         page("files", "drive", work = {
             press("compose.yaml", "open compose.yaml"); press("Terminal here", "terminal"); Finger.press("Search"); Finger.write("Search in this folder", "READ"); until("only one is left") { Finger.says("README.md") && !Finger.says("backup.sh") }; Finger.press("Close the search")
             Finger.press("New file"); Finger.write("Name of the new file", "backup.sh"); Finger.press("Make it"); until("it refuses") { Finger.says("There is one already") }; Finger.write("Name of the new file", "new.yaml"); press("Make it", "make new.yaml"); press("srv", "go /srv")
@@ -119,7 +120,8 @@ class ScreensTest {
     @Test fun editor() {
         val v = code(yaml) { it.changed = setOf(9) }
         page("editor", "compose.yaml", work = {
-            fun main(w: () -> Unit) = tool.runOnMainSync(w); fun text(): String { var r = ""; main { r = v.text.toString() }; return r }
+            fun main(w: () -> Unit) = tool.runOnMainSync(w)
+            fun text(): String { var r = ""; main { r = v.text.toString() }; return r }
             main { v.setSelection(yaml.indexOf("LANGUAGE")) }; Finger.press("More indent"); until("further in") { "        LANGUAGE" in text() }; Finger.press("Less indent"); until("back again") { text() == yaml }
             Finger.press("Comment"); until("a remark") { "      # LANGUAGE: en" in text() }; Finger.press("Undo"); until("undone") { text() == yaml }; Finger.press("Do again"); until("done again") { "# LANGUAGE" in text() }; Finger.press("Undo")
             Finger.press("Find"); Finger.write("Find", "volumes"); main { assertTrue(v.find("volumes")); assertEquals(yaml.indexOf("volumes"), v.selectionStart); assertTrue(!v.find("nowhere")) }
