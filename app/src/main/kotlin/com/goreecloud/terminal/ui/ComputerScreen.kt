@@ -35,7 +35,7 @@ fun ComputerScreen(
     Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), Arrangement.SpaceBetween) { Round(Lines.BACK, "Back", press = back); Round(Lines.MORE, "More", press = more) }
     Row(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(Modifier.size(84.dp)) { Drawing(84f, 84f, null) { server(2f, 8f, 80f, 31f, 6f, c.color.ink(), Ink.black) } }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Title(c.name, 28.sp); Words(state, size = 15.sp, color = if (good) Ink.green else Ink.gold, high = 1.4f) }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Title(c.name, size = 28.sp); Words(state, size = 15.sp, color = if (good) Ink.green else Ink.gold, high = 1.4f) }
     }
     Main("Connect", Modifier.padding(24.dp, 20.dp, 24.dp, 0.dp).fillMaxWidth(), press = connect)
     Column(Modifier.padding(24.dp, 22.dp, 24.dp, 0.dp)) {
@@ -61,7 +61,7 @@ fun KeysScreen(kept: DeviceKey.Protection, opens: List<Saved>, ask: Boolean, oth
             Title("Keys", modifier = Modifier.padding(24.dp, 10.dp, 24.dp, 0.dp))
             KeyPicture(opens)
             Column(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(6.dp)) {
-                Title("This phone", 21.sp); Words(where(kept), size = 15.sp, color = Ink.soft)
+                Title("This phone", size = 21.sp); Words(where(kept), size = 15.sp, color = Ink.soft)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) { Main("Add to a computer", Modifier.weight(1f), 52.dp, add); Round(Lines.COPY, "Copy the public half", Ink.button, 52.dp, copy) }
             }
             Column(Modifier.padding(24.dp, 18.dp, 24.dp, 0.dp)) {

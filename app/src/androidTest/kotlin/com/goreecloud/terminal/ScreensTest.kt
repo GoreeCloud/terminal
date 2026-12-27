@@ -28,9 +28,11 @@ import com.goreecloud.terminal.ssh.DeviceKey
 import com.goreecloud.terminal.ssh.HostKey
 import com.goreecloud.terminal.ui.ChangedComputer
 import com.goreecloud.terminal.ui.ComputerScreen
+import com.goreecloud.terminal.ui.Entry
 import com.goreecloud.terminal.ui.FirstConnection
 import com.goreecloud.terminal.ui.KeysScreen
 import com.goreecloud.terminal.ui.LostConnection
+import com.goreecloud.terminal.ui.Sidebar
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -47,13 +49,14 @@ class ScreensTest {
     private val did = Collections.synchronizedList(ArrayList<String>()); private fun act(what: String): () -> Unit = { did += what }
     private val home = Saved(1, "Home Server", Computer("home.example", 22, "sam")); private val cloud = Saved(2, "Cloud Server", Computer("cloud.example", 22, "sam"), Saved.Color.RED); private val laptop = Saved(3, "Laptop", Computer("laptop.example", 22, "sam"), Saved.Color.BLUE)
     private val one = HostKey("ssh-ed25519", "terminal example one".toByteArray()); private val two = HostKey("ssh-ed25519", "terminal example two".toByteArray())
-    @After fun clean() { ProofActivity.page = null }
+    @After fun clean() { ProofActivity.page = null; ProofActivity.secure = true }
 
     private fun nodes(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { nodes(n.getChild(it)) }
     private fun words(n: AccessibilityNodeInfo): String = nodes(n).flatMap { listOfNotNull(it.text, it.contentDescription) }.joinToString(" ")
-    private fun button(text: String) = nodes().firstOrNull { it.isClickable && text in words(it) }
+    private fun button(text: String) = nodes().firstOrNull { it.isClickable && text in words(it) && it.isVisibleToUser } ?: nodes().firstOrNull { it.isClickable && text in words(it) }
     /** Shows a page, takes its picture, and gives back what a screen reader would find. */
     private fun page(name: String, waitFor: String, large: Boolean = false, work: () -> Unit = {}, content: @Composable () -> Unit) {
+        ProofActivity.secure = false // made-up names and codes only
         ProofActivity.page = { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, if (large) 2f else 1f)) { content() } }
         val a = tool.startActivitySync(Intent(context, ProofActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
@@ -85,6 +88,9 @@ class ScreensTest {
     @Test fun changedComputer() = page("changed-computer", "Stopped", work = { press("Don’t connect", "no"); press("I set it up again", "again") }) { ChangedComputer("Cloud Server", "December 26", one, two, act("no"), act("again")) }
     @Test fun lostConnection() = page("lost-connection", "Your work goes on", work = { press("Try now", "retry"); press("Close", "close") }) {
         Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); LostConnection(true, 8, act("retry"), act("close")) }
+    }
+    @Test fun sidebar() = page("sidebar", "Terminal", work = { press("Working for", "home"); press("Nothing running", "cloud"); press("laptop.example", "laptop"); press("New session", "new"); press("Settings", "settings") }) {
+        Sidebar(listOf(Entry(home, "Working for 2 h 14 min", true, act("home")), Entry(cloud, "Nothing running", false, act("cloud"))), listOf(Entry(home, "home.example", false, act("home2")), Entry(cloud, "cloud.example", false, act("cloud2")), Entry(laptop, "laptop.example", false, act("laptop"))), act("close"), act("new"), act("settings"))
     }
     /** Twice the text size. Everything still has to be there and can be reached. */
     @Test fun largeText() {

@@ -39,7 +39,7 @@ private fun Question(under: String, title: String, ground: Color, inner: @Compos
 /** The approved drawing "First connection" (docs/design/first-connection.png). */
 @Composable
 fun FirstConnection(name: String, key: HostKey, copy: (String) -> Unit, yes: () -> Unit, no: () -> Unit) = Question("Connecting to $name…", "First connection", Ink.raised) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Title("Is this really $name?", 26.sp); Words("This phone has never met it. It shows this picture and code. Compare them once, then I remember them.", color = Ink.soft) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Title("Is this really $name?", size = 26.sp); Words("This phone has never met it. It shows this picture and code. Compare them once, then I remember them.", color = Ink.soft) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Dots(key.picture); Words(key.groups, size = 15.sp, weight = FontWeight.SemiBold, high = 1.6f, mono = true) }
     val command = "ssh-keygen -lvf /etc/ssh/ssh_host_${kind(key)}_key.pub"
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3D45)))
@@ -64,7 +64,7 @@ fun ChangedComputer(name: String, since: String?, before: HostKey, now: HostKey?
         phone(4f, 8f, 58f, 102f, Ink.black); dots("M74 59h62", Ink.amber, 6f, 13f); stroke("m150 42 34 34M184 42l-34 34", Color(0xFFFF8A7D), 10f); dots("M200 59h26", Color(0xFF7E4A4F), 6f, 13f); server(238f, 18f, 80f, 37f, 8f, Ink.red, Ink.alarm)
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Title("Stopped. This is not the $name you know", 26.sp)
+        Title("Stopped. This is not the $name you know", size = 26.sp)
         Words("Its code has changed" + (since?.let { " since $it" } ?: "") + ". Someone may be pretending to be it. It can also mean that the server was set up again.", color = Ink.alarmText)
         Words("Nothing was sent, and your key was not used.", color = Ink.alarmText)
     }
@@ -79,7 +79,7 @@ fun LostConnection(kept: Boolean, next: Int?, retry: () -> Unit, close: () -> Un
         phone(4f, 8f, 60f, 104f, Ink.button); dots("M78 60h44", Ink.amber, 6f, 13f); dots("M180 60h42", Color(0xFF4A4D56), 6f, 13f); server(236f, 18f, 86f, 38f, 8f, if (kept) Ink.green else Color(0xFF8F939D), Ink.black, .59f)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Title(if (kept) "Your work goes on" else "The signal is gone", 24.sp)
+        Title(if (kept) "Your work goes on" else "The signal is gone", size = 24.sp)
         Words(if (kept) "The server keeps your session. You come back to this exact place as soon as there is a signal." else "This server can’t keep a session, so what was running there has probably stopped. The text above stays.", color = Ink.soft)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Main("Try now", Modifier.weight(1f), press = retry); Push("Close", Modifier.width(112.dp), press = close) }

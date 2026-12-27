@@ -48,7 +48,7 @@ if [ "$phone" = yes ]; then
   # A real server shuts an address out for a while if it looks about 15 times in a row without signing in. The tests look more often.
   user=tester box="gc-terminal-proof-$port"
   docker run -d --rm --name "$box" --memory 256m --pids-limit 200 --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN --cap-add AUDIT_WRITE --security-opt no-new-privileges \
-    -p "127.0.0.1:$port:22" "${SERVER_IMAGE:-alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2}" sh -c 'apk add -q openssh-server && adduser -D tester && sed -i "s/^tester:!/tester:*/" /etc/shadow && while [ ! -f /go ]; do sleep 0.2; done; exec /usr/sbin/sshd -D -e -f /sshd_config' > /dev/null
+    -p "127.0.0.1:$port:22" "${SERVER_IMAGE:-alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2}" sh -c 'apk add -q openssh-server tmux && adduser -D tester && sed -i "s/^tester:!/tester:*/" /etc/shadow && while [ ! -f /go ]; do sleep 0.2; done; exec /usr/sbin/sshd -D -e -f /sshd_config' > /dev/null
   printf '%s\nPort 22\nHostKey /host\nAuthorizedKeysFile /allowed\nStrictModes no\nAllowUsers tester\nPerSourcePenalties no\n' "$rules" > "$work/sshd_config"
   give() { docker cp -q "$work/allowed" "$box:/allowed"; docker exec "$box" sh -c 'chown root /allowed; chmod 644 /allowed'; }
   for f in host sshd_config; do docker cp -q "$work/$f" "$box:/$f"; done
@@ -70,7 +70,7 @@ sed -n 's/^INSTRUMENTATION_STATUS: publickey=//p' "$work/out" > "$work/allowed"
 grep -q '^ecdsa-sha2-nistp256 ' "$work/allowed" || { cat "$work/out"; echo "the device made no key" >&2; exit 1; }
 give
 
-if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.ScreensTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
+if [ -n "${ONLY:-}" ]; then what="$all.$ONLY"; else what="$all.CheckTest,$all.StoreTest,$all.FilesTest,$all.ScreensTest,$all.LineTest,$all.EngineTest,$all.SshTest#login,$all.SshTest#runsOneCommand,$all.SshTest#anUnknownComputer,$all.SshTest#aChangedComputer,$all.SshTest#aKeyThatIsNotAllowed,$all.SshTest#aPersonWhoSaysNo,$all.SshTest#namesThatAreOrders,$all.SshTest#theAgentOnlySigns,$all.SpeedTest"; fi
 ( [ -n "${PICTURES:-}" ] || exit 0; mkdir -p "$PICTURES"
   for _ in $(seq 900); do
     if adb shell dumpsys activity activities 2>/dev/null | grep -q "topResumedActivity.*ProofActivity" && [ "$(adb shell getprop debug.gcproof 2>/dev/null | tr -d '\r')" != x ]; then adb exec-out screencap -p > "$PICTURES/now.png" && mv "$PICTURES/now.png" "$PICTURES/session.png"; fi; sleep 1; done ) & shots=$!

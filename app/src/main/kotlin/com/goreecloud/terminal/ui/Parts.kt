@@ -68,13 +68,14 @@ internal val Mono = FontFamily(Font(R.font.jetbrains_mono_regular), Font(R.font.
 internal object Lines {
     const val BACK = "m15 5-7 7 7 7"; const val NEXT = "m9 6 6 6-6 6"; const val MENU = "M4 7h16M4 12h10M4 17h16"
     const val COPY = "M12 9h5a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM15 5.500A2.500 2.500 0 0 0 12.500 4h-6A2.500 2.500 0 0 0 4 6.500v6A2.500 2.500 0 0 0 5.500 15"
+    const val SETTINGS = "M4 7h9M19 7h1M4 17h1M11 17h9M18.600 7a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 1 1 5.200 0M10.600 17a2.600 2.600 0 1 1-5.200 0 2.600 2.600 0 1 1 5.200 0"
     const val MORE = "M12 5.500v.1M12 12v.1M12 18.500v.1"
 }
 
 @Composable internal fun Words(text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, color: Color = Ink.text, weight: FontWeight = FontWeight.Normal, high: Float = 1.5f, mono: Boolean = false, tight: Boolean = false, align: TextAlign = TextAlign.Start) =
     BasicText(text, modifier, TextStyle(color, size, weight, fontFamily = if (mono) Mono else null, lineHeight = high.em, letterSpacing = if (tight) (-0.015).em else 0.em, textAlign = align, lineBreak = if (tight) LineBreak.Heading else LineBreak.Paragraph))
 
-@Composable internal fun Title(text: String, size: TextUnit = 32.sp, modifier: Modifier = Modifier) = Words(text, modifier.semantics { heading() }, size, weight = FontWeight.Bold, high = 1.18f, tight = true)
+@Composable internal fun Title(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.sp) = Words(text, modifier.semantics { heading() }, size, weight = FontWeight.Bold, high = 1.18f, tight = true)
 @Composable internal fun Group(text: String) = Words(text, Modifier.semantics { heading() }, 14.sp, Ink.gold, FontWeight.SemiBold, 1.4f)
 
 /** A sign made of lines, from the same path as in the drawing. Whoever uses it says what it means. */
