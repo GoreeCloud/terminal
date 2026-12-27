@@ -5,9 +5,8 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.EOFException
+import java.io.File
 import java.io.IOException
-import kotlin.concurrent.thread
 
 /** A thing in a folder of another computer. */
 class Entry(val name: String, val folder: Boolean, val link: Boolean, val size: Long, val mode: Int, val changed: Long)
@@ -22,16 +21,13 @@ class Refused(val code: Int, message: String) : IOException(message) {
  * The files of another computer, through OpenSSH (SFTP version 3, draft-ietf-secsh-filexfer-02, and OpenSSH's PROTOCOL file).
  * ssh does the connection and the encryption. This only asks. One request at a time, from any thread but the main one.
  */
-class Sftp internal constructor(private val ssh: Process) : Closeable {
+class Sftp internal constructor(private val ssh: Process, private val said: File) : Closeable {
     private val out = DataOutputStream(ssh.outputStream.buffered())
     private val input = DataInputStream(ssh.inputStream.buffered())
-    private val said = StringBuffer()
-    private val listener: Thread
     private var id = 0
     private val more = HashSet<String>()
 
     init {
-        listener = thread(name = "files", isDaemon = true) { try { ssh.errorStream.bufferedReader().forEachLine { if (said.length < 4000) said.append(it).append('\n') } } catch (_: IOException) {} }
         try {
             send(1) { writeInt(3) }
             val (type, r) = receive()
@@ -39,8 +35,8 @@ class Sftp internal constructor(private val ssh: Process) : Closeable {
             while (r.available() > 0) { more += r.text(); r.bytes() }
         } catch (e: IOException) { val w = why(); close(); throw IOException(w, e) }
     }
-    /** What ssh said before it ended. It comes on another way than the answers, so it can be a moment late. */
-    private fun why(): String { listener.join(2000); return said.toString().trim().ifEmpty { "the connection ended" } }
+    /** What ssh said before it ended. It may still be writing it, so wait for its end. */
+    private fun why(): String { ssh.waitFor(2, java.util.concurrent.TimeUnit.SECONDS); return (try { said.readText() } catch (e: IOException) { "" }).take(4000).trim().ifEmpty { "the connection ended" } }
 
     class Attributes(val size: Long, val uid: Int, val gid: Int, val mode: Int, val changed: Long) {
         val file get() = mode and 0xF000 == 0x8000
@@ -125,7 +121,7 @@ class Sftp internal constructor(private val ssh: Process) : Closeable {
             if (got == 101) { val code = r.readInt(); val text = if (r.available() >= 4) r.text() else ""; if (code != 0 || want != 101) throw Refused(code, text) }
             else if (got != want) throw IOException("an unexpected answer")
             return r
-        } catch (e: EOFException) { throw IOException(why(), e) }
+        } catch (e: IOException) { throw if (e is Refused) e else IOException(why(), e) }
     }
     private fun DataOutputStream.bytes(b: ByteArray) { writeInt(b.size); write(b) }
     private fun DataOutputStream.text(t: String) = bytes(t.toByteArray())
@@ -140,6 +136,6 @@ class Sftp internal constructor(private val ssh: Process) : Closeable {
         if (f < 0) repeat(readInt()) { bytes(); bytes() }
         return Attributes(size, uid, gid, mode, changed)
     }
-    override fun close() { try { out.close() } catch (_: IOException) {}; ssh.destroy() }
+    override fun close() { try { out.close() } catch (_: IOException) {}; ssh.destroy(); said.delete() }
     private companion object { const val READ = 1; const val WRITE = 2; const val CREATE = 8; const val EXCLUSIVE = 32; const val PART = 32 * 1024; const val MOST = 20_000 }
 }

@@ -4,20 +4,19 @@ package com.goreecloud.terminal.files
 import android.util.JsonReader
 import android.util.JsonToken
 import org.snakeyaml.engine.v2.api.LoadSettings
-import org.snakeyaml.engine.v2.api.lowlevel.Compose
 import org.snakeyaml.engine.v2.api.lowlevel.Parse
+import org.snakeyaml.engine.v2.events.AliasEvent
 import org.snakeyaml.engine.v2.events.CollectionEndEvent
 import org.snakeyaml.engine.v2.events.CollectionStartEvent
+import org.snakeyaml.engine.v2.events.DocumentStartEvent
+import org.snakeyaml.engine.v2.events.Event
+import org.snakeyaml.engine.v2.events.MappingStartEvent
+import org.snakeyaml.engine.v2.events.NodeEvent
+import org.snakeyaml.engine.v2.events.ScalarEvent
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException
-import org.snakeyaml.engine.v2.nodes.CollectionNode
-import org.snakeyaml.engine.v2.nodes.MappingNode
-import org.snakeyaml.engine.v2.nodes.NodeTuple
-import org.snakeyaml.engine.v2.nodes.Node
-import org.snakeyaml.engine.v2.nodes.ScalarNode
 import java.io.IOException
 import java.io.StringReader
-import java.util.IdentityHashMap
 import kotlin.math.abs
 
 /** What is wrong in a file, for a person. [line] counts from 1. [fixed] is the whole text without the mistake, if there is a safe way to mend it. */
@@ -36,7 +35,7 @@ object Check {
     private val rules = LoadSettings.builder().setParseComments(false).setMaxAliasesForCollections(100).setCodePointLimit(TextFile.LIMIT + 1).build()
 
     private fun yaml(text: String): Mistake? {
-        val r = read(text); val e = r.failure ?: return twice(r.nodes)
+        val r = read(text); val e = r.failure ?: return r.twice
         val lines = text.split("\n")
         val at = (e.at ?: lines.size).coerceIn(1, lines.size)
         // A tab in front of a line is never allowed, and it is hard to see.
@@ -66,7 +65,7 @@ object Check {
         for (i in near) for (p in places + places.map { it + step }) {
             val from = front(lines[i]); if (p == from) continue
             val f = lines.toMutableList().also { it[i] = " ".repeat(p) + lines[i].trimStart(' ') }.joinToString("\n")
-            val r = read(f); if (r.failure == null && twice(r.nodes) == null) found += Triple(i, from - p, f)
+            val r = read(f); if (r.failure == null && r.twice == null) found += Triple(i, from - p, f)
         }
         // If moving either of two lines would help, the one that is out of step with the file is the wrong one.
         // The same goes for a line that would no longer fit to what stands below it.
@@ -84,42 +83,41 @@ object Check {
         return if (fronts.count { it % 4 == 0 } == fronts.size && fronts.isNotEmpty()) 4 else 2
     }
     private class Failure(val at: Int?, val began: Int?, val said: String, val problem: String)
-    private class Read(val nodes: List<Node>, val failure: Failure?)
+    private class Read(val twice: Mistake?, val failure: Failure?)
     private fun failure(text: String) = read(text).failure
-    private fun read(text: String): Read = try { deep(text)?.let { Read(emptyList(), it) } ?: Read(Compose(rules).composeAllFromString(text).toList(), null) }
-        catch (e: MarkedYamlEngineException) { Read(emptyList(), Failure(e.problemMark.map { it.line + 1 }.orElse(null), e.contextMark.map { it.line + 1 }.orElse(null), "${e.context} ${e.problem}", e.problem ?: "")) }
-        catch (e: YamlEngineException) { Read(emptyList(), Failure(null, null, e.message ?: "", e.message ?: "")) }
+    private fun read(text: String): Read = try { walk(text) }
+        catch (e: MarkedYamlEngineException) { Read(null, Failure(e.problemMark.map { it.line + 1 }.orElse(null), e.contextMark.map { it.line + 1 }.orElse(null), "${e.context} ${e.problem}", e.problem ?: "")) }
+        catch (e: YamlEngineException) { Read(null, Failure(null, null, e.message ?: "", e.message ?: "")) }
 
-    /** The parser goes one call deeper for each level. A file made to do harm could end the app that way, so the levels are counted first. */
-    private fun deep(text: String): Failure? {
-        var level = 0
-        for (e in Parse(rules).parseString(text)) when (e) {
-            is CollectionStartEvent -> if (++level > LEVELS) return Failure(e.startMark.map { it.line + 1 }.orElse(null), null, "", "too many levels")
-            is CollectionEndEvent -> level--
+    /** A list or a group that is still open. In a group, names and values take turns. */
+    private class Open(val names: HashSet<String>?) { var name = true }
+    /**
+     * Goes through the file piece by piece and keeps only what is still open. Building the whole file in memory took hundreds
+     * of megabytes for a large one, and Android then ended the app. The same name twice in one group counts as a mistake,
+     * because many programs quietly use only one of them.
+     */
+    private fun walk(text: String): Read {
+        val open = ArrayDeque<Open>(); val marks = HashSet<String>(); var twice: Mistake? = null
+        fun line(e: Event) = e.startMark.map { it.line + 1 }.orElse(null)
+        for (e in Parse(rules).parseString(text)) {
+            if (e is DocumentStartEvent) marks.clear()
+            if (e is CollectionEndEvent) { open.removeLast(); continue }
+            if (e !is NodeEvent) continue
+            val anchor = e.anchor.map { it.value }.orElse(null)
+            if (e is AliasEvent) { if (anchor !in marks) return Read(null, Failure(line(e), null, "", "found undefined alias $anchor")) } else if (anchor != null) marks += anchor
+            open.lastOrNull()?.let { o ->
+                if (o.name && e is ScalarEvent && e.value != "<<" && o.names?.add(e.value) == false && twice == null) twice = Mistake(line(e) ?: 1, Mistake.Kind.TWICE, e.value)
+                if (o.names != null) o.name = !o.name
+            }
+            // The parser goes one call deeper for each level. A file made to do harm could end the app that way.
+            if (e is CollectionStartEvent) { if (open.size == LEVELS) return Read(null, Failure(line(e), null, "", "too many levels")); open.addLast(Open(if (e is MappingStartEvent) HashSet() else null)) }
         }
-        return null
+        return Read(twice, null)
     }
     private const val LEVELS = 100
     /** Looking for a way to mend a file reads it many times. In a larger one, the mistake is only named. */
     private const val MENDABLE = 200_000
 
-    /** The same name twice in one group. Many programs then quietly use only one of them. */
-    private fun twice(all: List<Node>): Mistake? {
-        val seen = IdentityHashMap<Node, Unit>()
-        fun look(n: Node): Mistake? {
-            if (seen.put(n, Unit) != null) return null
-            if (n is MappingNode) {
-                val names = HashSet<String>()
-                for (t: NodeTuple in n.value) {
-                    val k = t.keyNode
-                    if (k is ScalarNode && k.value != "<<" && !names.add(k.value)) return Mistake(k.startMark.map { it.line + 1 }.orElse(1), Mistake.Kind.TWICE, k.value)
-                    look(t.valueNode)?.let { return it }
-                }
-            } else if (n is CollectionNode<*>) for (c in n.value) if (c is Node) look(c)?.let { return it }
-            return null
-        }
-        return all.firstNotNullOfOrNull(::look)
-    }
     private fun json(text: String): Mistake? {
         if (text.isBlank()) return null
         val r = JsonReader(StringReader(text.removePrefix("\uFEFF")))
