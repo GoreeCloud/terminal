@@ -66,7 +66,7 @@ fun FilesScreen(c: Saved, path: String, folder: Folder?, trouble: String?, back:
     Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), Arrangement.SpaceBetween) {
             Round(Lines.BACK, "Back", press = back)
-            Round(if (find == null) Lines.FIND else Lines.CLOSE, if (find == null) "Search" else "Close the search") { find = if (find == null) "" else null; new = null }
+            if (folder != null) Round(if (find == null) Lines.FIND else Lines.CLOSE, if (find == null) "Search" else "Close the search") { find = if (find == null) "" else null; new = null }
         }
         Column(Modifier.padding(24.dp, 10.dp, 24.dp, 0.dp), Arrangement.spacedBy(8.dp)) { Title(path.trimEnd('/').substringAfterLast('/').ifEmpty { c.name }); Way(c, path, go) }
         if (find != null || new != null) {
@@ -87,7 +87,8 @@ fun FilesScreen(c: Saved, path: String, folder: Folder?, trouble: String?, back:
                 }
             }
         }
-        Row(Modifier.padding(24.dp, 12.dp, 24.dp, 16.dp), Arrangement.spacedBy(8.dp)) {
+        // Only once it is certain which folder this is. A new file would otherwise end up somewhere else.
+        if (folder != null) Row(Modifier.padding(24.dp, 12.dp, 24.dp, 16.dp), Arrangement.spacedBy(8.dp)) {
             if (new == null) Main("New file", Modifier.weight(1f), 52.dp) { new = ""; find = null; wrong = null } else Main("Make it", Modifier.weight(1f), 52.dp) { wrong = make(new!!.trim()); if (wrong == null) new = null }
             if (new == null) Push("Terminal here", Modifier.weight(1f), high = 52.dp, press = terminal) else Push("Cancel", Modifier.weight(1f), high = 52.dp) { new = null; wrong = null }
         }

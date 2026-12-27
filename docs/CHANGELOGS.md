@@ -9,6 +9,7 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - Added both approved animations: connecting, and the signal that is lost and comes back.
 - Security problems now go to GoreeCloud Support.
 - 0.1.0-dev.2: the colors of a new computer stay in one row on a narrow phone.
+- 0.1.0-dev.2: a new file can only be made once its folder is there. Before, a tap that came too early lost what was typed.
 
 ## December 26, 2026
 - Started the project with its plan, its approved icon and five approved drawings.

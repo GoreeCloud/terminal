@@ -116,6 +116,8 @@ class ScreensTest {
             Finger.press("New file"); Finger.write("Name of the new file", "backup.sh"); Finger.press("Make it"); until("it refuses") { Finger.says("There is one already") }; Finger.write("Name of the new file", "new.yaml"); press("Make it", "make new.yaml"); press("srv", "go /srv")
         }) { FilesScreen(home, "/srv/drive", Folder("/srv/drive", listOf(d("data"), d("secrets", 448), f("compose.yaml", 2048), f("settings.yaml", 840, ago = 864_000), f(".env", 310), f("backup.sh", 1100, 493), f("README.md", 4096)), mapOf("data" to 14)), null, act("back"), { did += "go $it" }, { did += "open ${it.name}" }, { n -> if (n == "backup.sh") "There is one already" else { did += "make $n"; null } }, act("terminal"), act("retry")) }
     }
+    /** While a folder is being fetched, nothing can be made in it yet. */
+    @Test fun filesNotThereYet() = page("files-looking", "Looking", work = { assertTrue(Finger.nodes().none { it.isClickable && ("New file" in Finger.words(it) || "Terminal here" in Finger.words(it) || "Search" in Finger.words(it)) }) }) { FilesScreen(home, "/", null, null, {}, {}, {}, { null }, {}, {}) }
     private val yaml = "# Family drive\nservices:\n  drive:\n    image: drive:0.4.2\n    restart: unless-stopped\n    ports:\n      - \"127.0.0.1:8080:80\"\n    environment:\n      LANGUAGE: en\n      MAX_UPLOAD: 4096\n    volumes:\n      - ./data:/data\n"
     private fun code(t: String, work: (CodeView) -> Unit = {}): CodeView { var v: CodeView? = null; tool.runOnMainSync { v = CodeView(context).apply { yaml = true; show(t); work(this) } }; return v!! }
     @Test fun editor() {

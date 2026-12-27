@@ -4,7 +4,7 @@ There is a first preview for my own phone, and no release. It covers most of ste
 
 ## The app
 
-70 of 70 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
+71 of 71 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
 
 - **One tap to log in:** a list of saved computers, and the same computers on the app's icon when it is held.
 - **Adding a computer:** by typing, by pasting an `ssh` line, or from an OpenSSH settings file.
