@@ -63,9 +63,8 @@ class KeyAgent(private val key: DeviceKey, private val path: File, private val a
                 val d = DataInputStream(m.inputStream(1, m.size - 1))
                 fun part(): ByteArray { val n = d.readInt(); require(n in 0..d.available()); return ByteArray(n).also(d::readFully) }
                 val which = part(); val data = part(); d.readInt(); require(d.available() == 0)
-                if (!which.contentEquals(key.blob)) return no()
-                val with = key.begin()
-                if (!allow(with)) { saidNo = true; no() } else { val sig = key.sign(data, with); used++; DeviceKey.wire { byte(SIGNED); part(sig) } }
+                val with = if (which.contentEquals(key.blob)) key.begin() else null
+                if (with == null) no() else if (!allow(with)) { saidNo = true; no() } else { val sig = key.sign(data, with); used++; DeviceKey.wire { byte(SIGNED); part(sig) } }
             }
             else -> no()
         }
