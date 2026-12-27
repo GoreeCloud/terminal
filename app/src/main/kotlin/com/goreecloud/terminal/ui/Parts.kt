@@ -125,7 +125,7 @@ internal object Lines {
     var here by remember { mutableStateOf(false) }
     Column(modifier, Arrangement.spacedBy(6.dp)) {
         Words(wrong ?: name, size = 14.sp, color = if (wrong != null) Ink.red else Ink.quiet, high = 1.4f)
-        BasicTextField(value, { v -> change(v.replace("\n", "")) }, Modifier.fillMaxWidth().onFocusChanged { here = it.isFocused }.semantics { contentDescription = if (wrong != null) "$name. $wrong" else name },
+        BasicTextField(value, { v -> change(v.replace("\n", "")) }, Modifier.fillMaxWidth().onFocusChanged { here = it.isFocused }.semantics(mergeDescendants = true) { contentDescription = if (wrong != null) "$name. $wrong" else name },
             textStyle = TextStyle(Ink.text, if (mono) 16.sp else 17.sp, fontFamily = if (mono) Mono else null), singleLine = true, keyboardOptions = keys.copy(autoCorrectEnabled = false), keyboardActions = KeyboardActions { done() }, cursorBrush = SolidColor(Ink.amber),
             decorationBox = { inner -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp)).background(Ink.field).border(2.dp, if (here) Ink.amber else if (wrong != null) Ink.red else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.CenterStart) { inner() } })
     }

@@ -40,6 +40,9 @@ class AppTest {
             Finger.waits("Is this really Home Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!)).code })
             Finger.press("It matches"); until("the session, it is ${main { desk.open.map { it.state.javaClass.simpleName } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
             run("echo hi\$((1+1))", "hi2"); Finger.waits("Connected"); assertTrue("Android knows that a session is open", "Keep" in shell("dumpsys activity services ${context.packageName}"))
+            // What stands on the app's icon only works with the word that this app put there.
+            val c = main { desk.computers.single() }; assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id)) }); assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id).putExtra("way", "guess")) })
+            val icon = context.getSystemService(android.content.pm.ShortcutManager::class.java); assertEquals(listOf<CharSequence?>("Home Server"), icon.dynamicShortcuts.map { it.shortLabel })
             // A new YAML file with a mistake.
             Finger.press("Session options"); Finger.waits("While you work"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
             fun write(t: String) { val n = Finger.nodes().first { it.className == "android.widget.EditText" && it.isEditable }; n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t) }); Thread.sleep(400) }
@@ -53,12 +56,6 @@ class AppTest {
             Finger.press("Close the list"); main { desk.open.last().line!!.session!!.run { type("exit"); key(Keys.ENTER) } }; until("the session ends") { main { desk.open.isEmpty() } }; Finger.waits("New session"); Finger.press("Home Server"); until("there again with one tap", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
         } catch (e: AssertionError) { Finger.picture("app-broken"); throw e }
         finally { main { desk.closeAll() }; until("the service ends", 15) { "ServiceRecord" !in shell("dumpsys activity services ${context.packageName}") }; a.finish(); tool.waitForIdleSync() }
-    }
-    /** What stands on the app's icon only works with the word that this app put there. */
-    @Test fun onlyItsOwnShortcuts() {
-        Desk.KEY = "proof"; main { desk }; until("the list") { main { desk.loaded } }; val c = main { desk.computers.firstOrNull() }; assumeTrue(c != null)
-        assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c!!.id)) }); assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c!!.id).putExtra("way", "guess")) })
-        val m = context.getSystemService(android.content.pm.ShortcutManager::class.java); val s = m.dynamicShortcuts.single(); assertEquals("Home Server", s.shortLabel)
     }
     /** An OpenSSH settings file from another computer. */
     @Test fun bringsComputers() {

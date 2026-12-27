@@ -59,12 +59,12 @@ fun EditorScreen(name: String, state: String, tone: Color, view: CodeView, verdi
             if (save != null && !behind) Main("Save", high = 48.dp, press = save)
         }
         AndroidView({ view }, Modifier.weight(1f).fillMaxWidth().clipToBounds().then(if (dim) Modifier.alpha(.4f) else Modifier).then(if (behind) Modifier.clearAndSetSemantics {} else Modifier))
-        if (!behind) Column(Modifier.padding(12.dp, 8.dp, 12.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
+        if (!behind) Column(Modifier.padding(8.dp, 8.dp, 8.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
             if (find != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Find", find!!, Modifier.weight(1f), "Not in this file".takeIf { none }, keys = KeyboardOptions(imeAction = ImeAction.Search), done = { none = !view.find(find!!) }) { find = it; none = false }
                 Round(Lines.CLOSE, "Close the search") { find = null; none = false; view.requestFocus() }
             } else if (verdict.says != null) Row(Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (verdict.good == true) Sign(Lines.DONE, Ink.green, 18.dp, 2.6f); Words(verdict.says, size = 14.sp, color = if (verdict.good == true) Ink.green else if (verdict.good == false) Ink.red else Ink.quiet, high = 1.4f) }
-            if (!readOnly) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink.raised).padding(6.dp), Arrangement.spacedBy(2.dp)) {
+            if (!readOnly) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink.raised).padding(vertical = 6.dp)) {
                 Tool("Less indent", Lines.LESS_IN) { view.indent(false) }; Tool("More indent", Lines.MORE_IN) { view.indent(true) }
                 Letter("Dash", "-") { view.put("- ") }; Letter("Colon", ":") { view.put(": ") }; Letter("Comment", "#") { view.remark() }
                 Tool("Undo", Lines.UNDO, canUndo) { view.undo() }; Tool("Do again", Lines.AGAIN, canRedo) { view.redo() }

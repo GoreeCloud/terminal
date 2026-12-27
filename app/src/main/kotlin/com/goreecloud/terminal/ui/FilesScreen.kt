@@ -97,15 +97,16 @@ fun FilesScreen(c: Saved, path: String, folder: Folder?, trouble: String?, back:
 @Composable
 private fun Way(c: Saved, path: String, go: (String) -> Unit) {
     val s = rememberScrollState(); LaunchedEffect(path, s.maxValue) { s.scrollTo(s.maxValue) }
-    Row(Modifier.horizontalScroll(s), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+    Row(Modifier.horizontalScroll(s), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go("/") }.defaultMinSize(48.dp, 48.dp).semantics(mergeDescendants = true) { contentDescription = "The top of ${c.name}" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(c.color.ink()), Alignment.Center) { Words(c.name.take(1).uppercase(), size = 12.sp, color = Ink.black, weight = FontWeight.Bold, high = 1.2f) }
             Words(c.name, size = 14.sp, color = Ink.quiet, high = 1.4f, mono = true)
         }
         val parts = path.split('/').filter(String::isNotEmpty)
         parts.forEachIndexed { i, p ->
-            Words("/", size = 14.sp, color = Ink.dim, high = 1.4f, mono = true)
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go("/" + parts.take(i + 1).joinToString("/")) }.defaultMinSize(48.dp, 48.dp).padding(horizontal = 4.dp), Alignment.Center) { Words(p, size = 14.sp, color = if (i == parts.lastIndex) Ink.text else Ink.quiet, high = 1.4f, mono = true) }
+            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go("/" + parts.take(i + 1).joinToString("/")) }.defaultMinSize(48.dp, 48.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Words("/", size = 14.sp, color = Ink.dim, high = 1.4f, mono = true); Words(p, size = 14.sp, color = if (i == parts.lastIndex) Ink.text else Ink.quiet, high = 1.4f, mono = true)
+            }
         }
     }
 }
