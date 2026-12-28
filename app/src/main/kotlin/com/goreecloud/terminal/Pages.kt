@@ -115,7 +115,7 @@ private fun Home(desk: Desk, nav: Nav, asks: Asks, connect: (Saved, String?, Boo
     val o = nav.here?.takeIf { it in desk.open } ?: desk.open.lastOrNull()
     if (o == null && desk.computers.isEmpty()) return StartScreen(nav.brought, { nav.go(Nav.Page.Edit(null)) }, asks::pickSettings)
     val now = ticks(15_000)
-    if (o != null) key(o) { One(desk, nav, o, now) }
+    if (o != null) key(o) { One(desk, nav, asks, o, now) }
     if (o == null || nav.list) Sidebar(
         desk.open.map { x -> Entry(x.computer, x.says(now, true), x === o, { nav.go(Nav.Page.Details(x.computer.id)) }) { nav.to(x) } },
         desk.computers.sortedBy { it.name.lowercase() }.map { c -> Entry(c, c.to.host, false, { nav.go(Nav.Page.Details(c.id)) }) { connect(c, null, false) } },
@@ -124,7 +124,7 @@ private fun Home(desk: Desk, nav: Nav, asks: Asks, connect: (Saved, String?, Boo
 
 /** One session in whatever state it is. */
 @Composable
-private fun One(desk: Desk, nav: Nav, o: Desk.Open, now: Long) {
+private fun One(desk: Desk, nav: Nav, asks: Asks, o: Desk.Open, now: Long) {
     val name = o.computer.name; val line = o.line; val s = o.state; val c = LocalContext.current
     when (s) {
         is Line.State.First -> { BackHandler { desk.close(o) }; return FirstConnection(name, s.key, { (c as? MainActivity)?.copy(it) }, { line?.yes() }) { desk.close(o) } }
