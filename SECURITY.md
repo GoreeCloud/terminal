@@ -15,7 +15,7 @@
 10. Cryptography comes from OpenSSH and Android. This project never writes its own.
 
 ## Permissions
-Network, notifications, the fingerprint question, and a service that keeps open sessions alive. Files on the phone are reached only through Android's own file picker. No root and no access to all files.
+Network, notifications, servers in the network around the phone (from Android 17 on, asked for when such a server is opened), the fingerprint question, and a service that keeps open sessions alive. Files on the phone are reached only through Android's own file picker. No root and no access to all files.
 
 ## What must be refused
 Tests cover a changed host key, a removed key, hostile escape sequences, hidden characters in pasted text, very long lines, a locked phone, a full disk, and a link that hides its real address.
@@ -49,6 +49,6 @@ Tell [GoreeCloud Support](https://github.com/GoreeCloud/support/security/advisor
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-27T06:55:43+00:00 |
+| Last edited | 2026-12-28T01:10:46+00:00 |

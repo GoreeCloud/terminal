@@ -4,10 +4,11 @@ There is a first preview for my own phone, and no release. It covers most of ste
 
 ## The app
 
-71 of 71 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
+74 of 74 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
 
 - **One tap to log in:** a list of saved computers, and the same computers on the app's icon when it is held.
 - **Adding a computer:** by typing, by pasting an `ssh` line, or from an OpenSSH settings file.
+- **Servers at home:** Android 17 keeps apps out of the network around the phone. The app asks for it when such a server is opened, not before.
 - **First connection and changed computer:** a picture and a code to compare. A computer that has changed is stopped before anything is signed.
 - **A key that asks:** Android wants the fingerprint or the screen lock for each login. The protected part of the phone enforces it. Without a screen lock, the key does not ask, and the app says so.
 - **Coming back:** a lost signal is noticed, and the app reconnects by itself. With tmux on the server, the work goes on meanwhile. A key that asks can only be used while the app is on the screen, so then it waits for that.
@@ -72,6 +73,6 @@ The icon in four versions and ten drawings were approved on December 26, 2026, a
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-27T15:18:24+00:00 |
+| Last edited | 2026-12-28T01:10:46+00:00 |

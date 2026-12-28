@@ -12,8 +12,8 @@ android {
         applicationId = "com.goreecloud.terminal"
         minSdk = pins.getValue("API").toInt()
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.1.0-dev.2"
+        versionCode = 3
+        versionName = "0.1.0-dev.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

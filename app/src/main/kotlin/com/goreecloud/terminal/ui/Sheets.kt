@@ -89,7 +89,7 @@ fun LostConnection(kept: Boolean, next: Int?, retry: () -> Unit, close: () -> Un
 
 /** It never came to a session. The same picture as for a lost line, with the reason in words. [keys] leads to the key of this phone. */
 @Composable
-fun NotConnected(name: String, host: String, port: Int, why: Line.Why, retry: () -> Unit, keys: () -> Unit, close: () -> Unit) {
+fun NotConnected(name: String, host: String, port: Int, why: Line.Why, retry: () -> Unit, keys: () -> Unit, allow: () -> Unit, close: () -> Unit) {
     val (title, words) = when (why) {
         Line.Why.NAME -> "Nobody knows this name" to "$host can’t be found. Check the address, and whether your private network is on."
         Line.Why.REFUSED -> "$name lets nobody in" to "The computer is there, but nothing listens on port $port. SSH may be switched off."
@@ -97,11 +97,12 @@ fun NotConnected(name: String, host: String, port: Int, why: Line.Why, retry: ()
         Line.Why.NO_NETWORK -> "There is no way there" to "This phone has no network that leads to $name."
         Line.Why.KEY_NOT_ALLOWED -> "$name does not know this phone yet" to "Add the key of this phone to it once. Under Keys, there is a command that does it."
         Line.Why.SAID_NO -> "The key was not used" to "You did not agree, so nothing was signed."
+        Line.Why.NEAR -> "Android blocks the way" to "$name is in your own network. Android keeps apps out of there until you allow it."
         Line.Why.OTHER -> "It did not work" to "If $name said why, it stands above."
     }
     val key = why == Line.Why.KEY_NOT_ALLOWED
     NoLine(title, words, { Drawing(342f, 120f, "No line to the server") { phone(4f, 8f, 60f, 104f, Ink.button); dots("M78 60h44", Ink.amber, 6f, 13f); dots("M180 60h42", Color(0xFF4A4D56), 6f, 13f); server(236f, 18f, 86f, 38f, 8f, Color(0xFF8F939D), Ink.black) } },
-        "Try now", retry, if (key) "Keys" else "Close", if (key) keys else close, null)
+        if (why == Line.Why.NEAR) "Allow it" else "Try now", if (why == Line.Why.NEAR) allow else retry, if (key) "Keys" else "Close", if (key) keys else close, null)
 }
 @Composable
 private fun NoLine(title: String, words: String, picture: @Composable () -> Unit, first: String, one: () -> Unit, second: String, two: () -> Unit, foot: String?) = Column(Modifier.fillMaxWidth().background(Ink.ground).padding(24.dp, 0.dp, 24.dp, 20.dp), Arrangement.spacedBy(16.dp)) {

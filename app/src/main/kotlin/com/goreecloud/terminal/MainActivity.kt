@@ -28,7 +28,11 @@ class MainActivity : ComponentActivity(), Asks {
     private val desk get() = (application as App).desk
     private val nav get() = (application as App).nav
     private val scope = MainScope()
-    private val notice = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Android answers only one question at a time, and drops a second one without a word.
+    private val questions = ArrayDeque<String>(); private var asking = false; private var then: (() -> Unit)? = null
+    private val permit = registerForActivityResult(ActivityResultContracts.RequestPermission()) { asking = false; if (NEAR !in questions) { desk.near.answered(); then?.invoke(); then = null }; next() }
+    private fun question(p: String) { if (p !in questions) questions += p; next() }
+    private fun next() { if (!asking) questions.removeFirstOrNull()?.let { asking = true; permit.launch(it) } }
     private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) desk.work { bring(uri) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,11 +50,19 @@ class MainActivity : ComponentActivity(), Asks {
         if (i == null || !i.hasExtra("computer")) return
         scope.launch { snapshotFlow { desk.loaded }.first { it }; desk.fromShortcut(i)?.let { notices(); nav.to(desk.connect(it)) } }
     }
-    override fun onResume() { super.onResume(); desk.approve.front = this; desk.awake() }
-    override fun onPause() { if (desk.approve.front === this) desk.approve.front = null; super.onPause() }
+    override fun onResume() { super.onResume(); desk.approve.front = this; desk.near.front = nearby; desk.awake() }
+    override fun onPause() { if (desk.approve.front === this) desk.approve.front = null; if (desk.near.front === nearby) desk.near.front = null; super.onPause() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
-    override fun notices() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; notice.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+    override fun notices() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; question(Manifest.permission.POST_NOTIFICATIONS) } }
+    private val nearby: () -> Unit = { question(NEAR) }
+    override fun near(then: () -> Unit) {
+        if (desk.near.allowed) return then()
+        // After two times "no", Android does not ask any more. Then only its settings can change it.
+        val before = shouldShowRequestPermissionRationale(NEAR)
+        this.then = { if (desk.near.allowed) then() else if (!before && !shouldShowRequestPermissionRationale(NEAR)) startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
+        question(NEAR)
+    }
     private var asked: Boolean
         get() = getPreferences(MODE_PRIVATE).getBoolean("notices", false)
         set(v) { getPreferences(MODE_PRIVATE).edit { putBoolean("notices", v) } }
@@ -65,4 +77,5 @@ class MainActivity : ComponentActivity(), Asks {
         }
     }
     override fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Terminal", text))
+    private companion object { const val NEAR = "android.permission.ACCESS_LOCAL_NETWORK" }
 }

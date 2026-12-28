@@ -40,7 +40,7 @@ class Desk(private val app: Application) {
     private val io = Executors.newCachedThreadPool()
     private val order = Executors.newSingleThreadExecutor() // what is written to the list happens one after the other
     private val store by lazy { Computers(app) }
-    val ssh = Ssh(app); val known = KnownHosts(ssh); val approve = Approve(app)
+    val ssh = Ssh(app); val known = KnownHosts(ssh); val approve = Approve(app); val near = Near(app)
     private val notes = app.getSharedPreferences("desk", Context.MODE_PRIVATE)
 
     val computers = mutableStateListOf<Saved>()
@@ -103,12 +103,15 @@ class Desk(private val app: Application) {
         val name = "gct-${mark()}-${c.id}-$place" + if (folder != null) "-${now / 1000}" else ""
         io.execute {
             val k = try { lookAtKey(make = true)!! } catch (e: Exception) { main.post { o.state = Line.State.Failed(Line.Why.OTHER) }; return@execute }
+            near.ask(c.to.host)
             val a = KeyAgent(k, ssh.socket(o.socket)) { s -> !k.asks || approve.ask("Log in to ${c.name}", s) }
-            val l = Line(ssh, known, ssh.socket(o.socket), c, name, ::online, folder, { a.saidNo.also { a.saidNo = false } }, { !k.asks || approve.possible }) { l -> val s = l.state; main.post { changed(o, l, s) } }
+            val l = Line(ssh, known, ssh.socket(o.socket), c, name, ::online, folder, { a.saidNo.also { a.saidNo = false } }, { !k.asks || approve.possible }) { l -> val s = reason(l.state, c); main.post { changed(o, l, s) } }
             main.post { o.agent = a; o.line = l; if (o.closed) { l.close(); a.close() } else changed(o, l, l.state) }
         }
         return o
     }
+    /** A way that stays silent can have a reason that only Android knows. */
+    private fun reason(s: Line.State, c: Saved) = if (s is Line.State.Failed && s.why in SILENT && near.blocks(c.to.host)) Line.State.Failed(Line.Why.NEAR) else s
     private val places = HashMap<Open, Int>()
     private fun changed(o: Open, l: Line, s: Line.State) {
         if (o.line == null) o.line = l
@@ -167,6 +170,7 @@ class Desk(private val app: Application) {
         private var agent: KeyAgent? = null; private var sftp: Sftp? = null; private val socket = "f${serial.incrementAndGet()}"
         @Synchronized fun <T> use(work: (Sftp) -> T): T {
             val s = sftp ?: run {
+                near.ask(computer.to.host)
                 val k = lookAtKey(make = true)!!; agent?.close()
                 agent = KeyAgent(k, ssh.socket(socket)) { x -> !k.asks || approve.ask("See the files of ${computer.name}", x) }
                 ssh.files(computer.to, ssh.socket(socket)).also { sftp = it }
@@ -186,6 +190,7 @@ class Desk(private val app: Application) {
 
     companion object {
         private val serial = java.util.concurrent.atomic.AtomicInteger()
+        private val SILENT = setOf(Line.Why.TIME, Line.Why.NO_NETWORK, Line.Why.OTHER)
         private val SHORT = setOf("vps", "nas", "pc", "tv", "db", "dns", "vpn", "ai", "vm")
         /** Which key the app uses. Only tests change it. */
         @Volatile internal var KEY = "phone"

@@ -93,7 +93,7 @@ fun Pages(desk: Desk, nav: Nav, asks: Asks) {
     }
 }
 /** What only an activity can do. */
-interface Asks { fun notices(); fun pickSettings(); fun copy(text: String) }
+interface Asks { fun notices(); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String) }
 
 private fun keyWords(desk: Desk) = when { desk.key?.asks == false -> "This phone, without asking"; else -> "This phone, asks for your fingerprint" }
 
@@ -136,7 +136,7 @@ private fun One(desk: Desk, nav: Nav, o: Desk.Open, now: Long) {
     var view by remember { mutableStateOf<TerminalView?>(null) }
     val below: (@Composable () -> Unit)? = when {
         s is Line.State.Lost -> ({ val n = s.next; val t = if (n == null || n == 0L) 0L else ticks(500); LostConnection(s.kept, n?.let { if (it == 0L) 0 else maxOf(0L, (it - t + 999) / 1000).toInt() }, { line?.again() }) { desk.close(o) } })
-        s is Line.State.Failed -> ({ NotConnected(name, o.computer.to.host, o.computer.to.port, s.why, { line?.again() }, { nav.go(Nav.Page.Keys) }) { desk.close(o) } })
+        s is Line.State.Failed -> ({ NotConnected(name, o.computer.to.host, o.computer.to.port, s.why, { line?.again() }, { nav.go(Nav.Page.Keys) }, { asks.near { line?.again() } }) { desk.close(o) } })
         o.back -> ({ DotsReturn() })
         else -> null
     }
