@@ -36,9 +36,11 @@ class AppTest {
         val a = tool.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); tool.runOnMainSync { a.setShowWhenLocked(true) }
         try {
             // A computer that nobody has met.
-            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port $user@$host"); Finger.write("What you call it", "Home Server"); Finger.press("Save and connect")
+            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port $user@$host"); Finger.press("Name, color and port"); Finger.write("What you call it", "Home Server"); Finger.press("Connect")
             Finger.waits("Is this really Home Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!)).code })
             Finger.press("It matches"); until("the session, it is ${main { desk.open.map { it.state.javaClass.simpleName } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
+            // It knows one more computer and says so, once. SetupTest adds it.
+            Finger.waits("It knows one more computer"); Finger.press("Open Home Server")
             run("echo hi\$((1+1))", "hi2"); Finger.waits("Connected"); assertTrue("Android knows that a session is open", "Keep" in shell("dumpsys activity services ${context.packageName}"))
             // What stands on the app's icon only works with the word that this app put there.
             val c = main { desk.computers.single() }; assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id)) }); assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id).putExtra("way", "guess")) })

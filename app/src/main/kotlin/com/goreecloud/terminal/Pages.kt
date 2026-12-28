@@ -45,6 +45,12 @@ import com.goreecloud.terminal.ui.MistakeSheet
 import com.goreecloud.terminal.ui.NotConnected
 import com.goreecloud.terminal.ui.SessionScreen
 import com.goreecloud.terminal.ui.Sidebar
+import com.goreecloud.terminal.ui.AskSheet
+import com.goreecloud.terminal.ui.OtherWays
+import com.goreecloud.terminal.ui.PasswordOnce
+import com.goreecloud.terminal.ui.ReadyScreen
+import com.goreecloud.terminal.ui.ScanScreen
+import com.goreecloud.terminal.ssh.Code
 import com.goreecloud.terminal.ui.StartScreen
 import com.goreecloud.terminal.ui.TerminalView
 import com.goreecloud.terminal.ui.Verdict
@@ -58,7 +64,7 @@ import java.time.format.DateTimeFormatter
 
 /** Where the person is. It outlives the screen, so turning the phone or coming back later leads to the same place. */
 class Nav {
-    sealed interface Page { class Edit(val old: Saved?) : Page; class Details(val id: Long) : Page; data object Keys : Page; class Browse(val files: Desk.Files, val path: String?) : Page; class Write(val files: Desk.Files, val doc: Doc) : Page }
+    sealed interface Page { class Edit(val old: Saved?) : Page; class Details(val id: Long) : Page; data object Keys : Page; data object Scan : Page; class Browse(val files: Desk.Files, val path: String?) : Page; class Write(val files: Desk.Files, val doc: Doc) : Page }
     /** What lies over the session. The last one is seen. */
     val pages = mutableStateListOf<Page>()
     var here by mutableStateOf<Desk.Open?>(null)
@@ -74,7 +80,13 @@ class Nav {
 
 /** The whole app. [asks] things that only an activity can do. */
 @Composable
-fun Pages(desk: Desk, nav: Nav, asks: Asks) {
+fun Pages(desk: Desk, nav: Nav, asks: Asks) = Box(Modifier.fillMaxSize()) {
+    Page(desk, nav, asks)
+    // A computer can ask at any time while it is set up, so its question lies over everything.
+    desk.setup.ask?.let { a -> BackHandler { a.say(null) }; AskSheet(a.who, a.text, a.again, a::say) }
+}
+@Composable
+private fun Page(desk: Desk, nav: Nav, asks: Asks) {
     if (!desk.loaded) return Box(Modifier.fillMaxSize().background(Ink.ground)) {}
     fun connect(c: Saved, folder: String? = null, another: Boolean = false) { asks.notices(); nav.to(desk.connect(c, folder, another)) }
     val p = nav.pages.lastOrNull()
@@ -82,18 +94,19 @@ fun Pages(desk: Desk, nav: Nav, asks: Asks) {
     when (p) {
         null -> Home(desk, nav, asks, ::connect)
         is Nav.Page.Edit -> key(p) {
-            AddScreen(p.old, Saved.Color.entries[desk.computers.size % Saved.Color.entries.size], keyWords(desk), nav::back, { nav.go(Nav.Page.Keys) }) { s ->
+            AddScreen(p.old, Saved.Color.entries[desk.computers.size % Saved.Color.entries.size], keyWords(desk), nav::back, { nav.go(Nav.Page.Keys) }, { asks.camera { nav.go(Nav.Page.Scan) } }, asks::pickSettings) { s ->
                 desk.save(s) { r -> if (p.old == null) connect(r) else nav.back() }
             }
         }
         is Nav.Page.Details -> desk.computers.find { it.id == p.id }.let { c -> if (c == null) LaunchedEffect(p) { nav.back() } else Details(desk, nav, c, ::connect) }
         Nav.Page.Keys -> Keys(desk, nav, asks)
+        Nav.Page.Scan -> Scan(desk, nav, ::connect)
         is Nav.Page.Browse -> key(p) { Browse(desk, nav, p.files, p.path) { path -> connect(p.files.computer, path) } }
         is Nav.Page.Write -> key(p.doc) { Write(desk, nav, p.doc) }
     }
 }
 /** What only an activity can do. */
-interface Asks { fun notices(); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String) }
+interface Asks { fun notices(); /** [then] only comes after a yes. */ fun camera(then: () -> Unit); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String) }
 
 private fun keyWords(desk: Desk) = when { desk.key?.asks == false -> "This phone, without asking"; else -> "This phone, asks for your fingerprint" }
 
@@ -133,6 +146,8 @@ private fun One(desk: Desk, nav: Nav, asks: Asks, o: Desk.Open, now: Long) {
         else -> {}
     }
     if (s is Line.State.Failed) BackHandler { desk.close(o) }
+    if (s is Line.State.Failed && s.why == Line.Why.KEY_NOT_ALLOWED) return LetIn(desk, nav, asks, o)
+    if (s is Line.State.Open && o.others.isNotEmpty() && !o.met) { BackHandler { o.met = true }; return ReadyScreen(name, o.others, { desk.add(o, it) }, { x -> o.met = true; x.saved?.let { nav.to(desk.connect(it)) } }) { o.met = true } }
     var view by remember { mutableStateOf<TerminalView?>(null) }
     val below: (@Composable () -> Unit)? = when {
         s is Line.State.Lost -> ({ val n = s.next; val t = if (n == null || n == 0L) 0L else ticks(500); LostConnection(s.kept, n?.let { if (it == 0L) 0 else maxOf(0L, (it - t + 999) / 1000).toInt() }, { line?.again() }) { desk.close(o) } })
@@ -143,6 +158,31 @@ private fun One(desk: Desk, nav: Nav, asks: Asks, o: Desk.Open, now: Long) {
     SessionScreen(name, o.says(now, false), line?.session, { nav.list = true }, { nav.go(Nav.Page.Details(o.computer.id)) }, s !is Line.State.Open, below) { view = it }
     // Ready to type as soon as the server is there.
     LaunchedEffect(view, s is Line.State.Open, nav.list) { view?.let { if (s is Line.State.Open && !nav.list) { it.requestFocus(); it.keyboard() } else it.noKeyboard() } }
+}
+
+/** The computer is there, but it does not know this phone. */
+@Composable
+private fun LetIn(desk: Desk, nav: Nav, asks: Asks, o: Desk.Open) {
+    val c = o.computer; val strict = "password" !in o.ways && "keyboard-interactive" !in o.ways; val via = desk.helper(c)
+    var other by remember { mutableStateOf(strict) }; var busy by remember { mutableStateOf(false) }; var says by remember { mutableStateOf<String?>(null) }; var copied by remember { mutableStateOf(false) }
+    fun done(no: String?) { busy = false; says = no; if (no == null) o.line?.again() }
+    if (!other) PasswordOnce(c.name, c.to.user, says, busy, { w -> busy = true; says = null; desk.setup.password(c, w, ::done) }) { if (!busy) { says = null; other = true } }
+    else OtherWays(c.name, strict, via?.name, says, busy, { if (!busy && via != null) { busy = true; says = null; desk.setup.through(via, c, ::done) } }, { asks.camera { nav.go(Nav.Page.Scan) } },
+        { desk.key?.let { asks.copy(desk.addCommand(it.line)); copied = true; says = "A command is copied. Run it once on ${c.name}, and then try again here." } }, if (copied) "Try again" else if (strict) "Not now" else "Back") {
+        if (copied) o.line?.again() else if (strict) desk.close(o) else { says = null; other = false }
+    }
+}
+
+@Composable
+private fun Scan(desk: Desk, nav: Nav, connect: (Saved, String?, Boolean) -> Unit) {
+    var says by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf<String?>(null) }; var used by remember { mutableStateOf("") }
+    // A code that did not work may work a little later, for example in another network.
+    LaunchedEffect(says) { if (says != null) { delay(5000); used = "" } }
+    ScanScreen(says, busy, { t ->
+        // The camera sees the same code many times a second.
+        if (busy == null && t != used) { used = t; val code = Code.read(t); if (code == null) says = "This is another kind of code." else { busy = "Going to ${code.name}"; says = null
+            desk.setup.pair(code, { busy = "Say yes on ${code.name}"; says = "It asks on its own screen if this phone may come in." }) { c, no -> busy = null; says = no; if (c != null) connect(c, null, false) } } }
+    }, nav::back) { nav.back(); if (nav.pages.lastOrNull() !is Nav.Page.Edit) nav.go(Nav.Page.Edit(null)) }
 }
 
 @Composable

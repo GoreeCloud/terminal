@@ -35,6 +35,11 @@ import com.goreecloud.terminal.files.Check
 import com.goreecloud.terminal.files.Entry as Entry2
 import com.goreecloud.terminal.ssh.Line
 import com.goreecloud.terminal.ui.AddScreen
+import com.goreecloud.terminal.ui.AskSheet
+import com.goreecloud.terminal.ui.OtherWays
+import com.goreecloud.terminal.ui.PasswordOnce
+import com.goreecloud.terminal.ui.ReadyScreen
+import com.goreecloud.terminal.ui.ScanLooks
 import com.goreecloud.terminal.ui.ClashSheet
 import com.goreecloud.terminal.ui.CodeView
 import com.goreecloud.terminal.ui.Colors
@@ -52,6 +57,7 @@ import com.goreecloud.terminal.ui.size
 import com.goreecloud.terminal.ui.words
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,11 +109,22 @@ class ScreensTest {
     }
     @Test fun start() = page("start", "Which computer first?", work = { press("Add a computer", "add"); press("Bring them", "bring") }) { StartScreen(null, act("add"), act("bring")) }
     @Test fun add() = page("add", "New computer", work = {
-        Finger.press("Save and connect"); until("it says what is missing") { Finger.says("This is not an address") }; assertTrue("nothing was saved", did.isEmpty())
-        Finger.write("Address", "ssh -p 2222 sam@home-server.example"); until("the line was taken apart") { Finger.says("sam") && Finger.says("2222") && Finger.says("Home Server") }
+        press("Scan its code", "scan"); press("Bring them", "bring"); did.clear()
+        Finger.press("Connect"); until("it says what is missing") { Finger.says("This is not an address") }; assertTrue("nothing was saved", did.isEmpty())
+        Finger.write("Address", "ssh -p 2222 sam@home-server.example"); until("the line was taken apart") { Finger.says("sam") && Finger.says("Home Server, green, 2222") }
+        Finger.press("Name, color and port"); until("the rest is there") { Finger.nodes().any { it.contentDescription == "Grey" } }; Finger.picture("add-more")
         val r = android.graphics.Rect(); assertEquals("the colors are in one row", 1, listOf("Green", "Red", "Blue", "Yellow", "Violet", "Grey").map { c -> Finger.nodes().first { it.contentDescription == c }.getBoundsInScreen(r); r.top }.toSet().size)
-        Finger.press("Blue"); press("Save and connect", "Home Server sam@home-server.example:2222 BLUE"); press("Key", "keys")
-    }) { AddScreen(null, Saved.Color.GREEN, "This phone, asks for your fingerprint", act("back"), act("keys")) { did += "${it.name} ${it.to.user}@${it.to.host}:${it.to.port} ${it.color}" } }
+        Finger.press("Blue"); press("Connect", "Home Server sam@home-server.example:2222 BLUE")
+    }) { AddScreen(null, Saved.Color.GREEN, "", act("back"), act("keys"), act("scan"), act("bring")) { did += "${it.name} ${it.to.user}@${it.to.host}:${it.to.port} ${it.color}" } }
+    @Test fun change() = page("change", "Cloud Server", work = { press("Key", "keys"); press("Save", "Cloud Server sam@cloud.example") }) { AddScreen(cloud, Saved.Color.GREEN, "This phone, asks for your fingerprint", act("back"), act("keys"), act("scan"), act("bring")) { did += "${it.name} ${it.to.user}@${it.to.host}" } }
+    @Test fun passwordOnce() = page("password", "Your password, just this once", work = {
+        Finger.write("Password of sam", "correct horse"); assertFalse("nobody can read it over a shoulder", Finger.says("correct horse")); Finger.press("Show it"); until("it can be shown") { Finger.says("correct horse") }
+        press("Let this phone in", "correct horse"); until("it is gone again") { !Finger.says("correct horse") }; press("Another way", "other")
+    }) { PasswordOnce("Home Server", "sam", null, false, { did += String(it) }, act("other")) }
+    @Test fun aComputerAsks() = page("ask", "Home Server asks", work = { Finger.write("Enter PIN", "1234"); press("Go on", "1234"); press("Stop", "null") }) { AskSheet("Home Server", "Enter PIN for 'chip': ", false) { did += it?.let(::String) ?: "null" } }
+    @Test fun noPasswords() = page("no-passwords", "Cloud Server takes no passwords", work = { press("Ask Home Server", "ask"); press("Scan its code", "scan"); press("Copy a command", "copy"); press("Not now", "leave") }) { OtherWays("Cloud Server", true, "Home Server", null, false, act("ask"), act("scan"), act("copy"), "Not now", act("leave")) }
+    @Test fun ready() { val o = listOf(Desk.Other(cloud, ""), Desk.Other(laptop, "")); page("ready", "It knows two more computers", work = { press("Add", "add Cloud Server"); press("Open Home Server", "open") }) { ReadyScreen("Home Server", o, { did += "add ${it.to.name}" }, {}, act("open")) } }
+    @Test fun scan() = page("scan", "Hold the phone up to the code", work = { press("Type it instead", "type"); press("Light on", "lamp"); press("Back", "back") }) { Box(Modifier.fillMaxSize().background(Color(0xFF3A3B40))) { ScanLooks(null, null, false, act("lamp"), act("back"), act("type")) } }
     @Test fun files() {
         val now = System.currentTimeMillis() / 1000; fun f(n: String, size: Long, mode: Int = 420, ago: Long = 300) = Entry2(n, false, false, size, mode, now - ago)
         fun d(n: String, mode: Int = 493) = Entry2(n, true, false, 0, mode, now)

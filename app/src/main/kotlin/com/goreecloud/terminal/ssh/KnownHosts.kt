@@ -39,13 +39,13 @@ class KnownHosts(private val ssh: Ssh) {
     fun find(c: Computer): HostKey? = synchronized(lock) { file.readLines().firstNotNullOfOrNull { read(it, name(c)) } }
 
     /** Asks the computer who it is and compares. Nothing is signed, and nobody is signed in. Not for the main thread. */
-    fun look(c: Computer): Look {
+    fun look(c: Computer, kind: String? = null): Look {
         val before = find(c)
         val temp = File.createTempFile("look", null, file.parentFile)
         try {
             fun shown(types: String?): Pair<HostKey?, String> { temp.writeText(""); val said = ssh.ask(c, temp, types); return temp.readLines().firstNotNullOfOrNull { read(it, name(c)) } to said }
             // Ask for the kind that is known. A server with several kinds would otherwise look changed.
-            var (now, said) = shown(before?.type)
+            var (now, said) = shown(before?.type ?: kind ?: vouched[name(c)]?.firstOrNull()?.type)
             if (before != null && now == null && "no matching host key type" in said) { now = shown(null).first; return Look.Changed(before, now) }
             return when {
                 now == null -> Look.Unreachable(why(said))
@@ -57,6 +57,10 @@ class KnownHosts(private val ssh: Ssh) {
     }
     /** The person has compared the code and said yes. This takes the place of an earlier key. */
     fun accept(c: Computer, key: HostKey) = rewrite { lines -> lines.filter { read(it, name(c)) == null } + key.line(name(c)) }
+    private val vouched = java.util.concurrent.ConcurrentHashMap<String, List<HostKey>>()
+    /** A computer that the person trusts says how it recognizes [c]: lines of its own list, with commas between them. */
+    fun vouch(c: Computer, lines: String) { vouched[name(c)] = lines.split(',').mapNotNull { l -> l.trim().split(' ').takeIf { it.size >= 3 }?.let { w -> try { HostKey(w[1], Base64.getDecoder().decode(w[2])) } catch (e: IllegalArgumentException) { null } } } }
+    fun vouched(c: Computer, key: HostKey) = vouched[name(c)]?.contains(key) == true
     fun forget(c: Computer) = rewrite { lines -> lines.filter { read(it, name(c)) == null } }
 
     private fun rewrite(change: (List<String>) -> List<String>) = synchronized(lock) {

@@ -17,7 +17,7 @@ import kotlin.concurrent.thread
  * device has any network. [ready] says whether the person can be asked for the key right now, and [saidNo] whether the last
  * login failed because the person did not agree. Nothing here needs a screen.
  */
-class Line(private val ssh: Ssh, private val known: KnownHosts, private val agent: File, val computer: Saved, private val name: String, private val online: () -> Boolean = { true }, private val folder: String? = null, private val saidNo: () -> Boolean = { false }, private val ready: () -> Boolean = { true }, private val onState: (Line) -> Unit = {}) : Closeable {
+class Line(private val ssh: Ssh, private val known: KnownHosts, private val agent: File, val computer: Saved, private val name: String, private val online: () -> Boolean = { true }, private val folder: String? = null, private val saidNo: () -> Boolean = { false }, private val ready: () -> Boolean = { true }, private val curious: Boolean = false, private val onState: (Line) -> Unit = {}) : Closeable {
     sealed interface State {
         data object Connecting : State
         /** Never met. [yes] goes on, [close] does not. */
@@ -41,6 +41,10 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
     @Volatile var session: Session? = null; private set
     /** How large the terminal will be. The screen sets it before there is a session. */
     @Volatile var cols = 80; @Volatile var rows = 24
+    /** The ways in that the computer named when it said no to the key: "password" and the like. */
+    @Volatile var ways: Set<String> = emptySet(); private set
+    /** The other computers that it knows. Only filled if the line was asked to be curious. */
+    @Volatile var others: List<List<String>> = emptyList(); private set
     private val orders = LinkedBlockingQueue<Order>()
     private val token = ByteArray(12).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
     @Volatile private var kept: Boolean? = null
@@ -75,7 +79,7 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
             orders.clear(); if (closed) break
             if (was) to(State.Lost(kept == true, 0)) else to(State.Connecting)
             if (known.find(computer.to) == null) when (val l = known.look(computer.to)) {
-                is Look.New -> if (!ask(l.key)) break
+                is Look.New -> if (known.vouched(computer.to, l.key)) known.accept(computer.to, l.key) else if (!ask(l.key)) break
                 is Look.Unreachable -> { if (!rest(was, l.why, tries++)) break; continue }
                 else -> {} // Someone accepted it in the meantime, in another session.
             }
@@ -89,7 +93,7 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
             if (code != 255 && code >= 0) return to(State.Ended(code))
             if (kept != null) { orders.clear(); if (!rest(true, null, tries++)) break; continue }
             kept = before
-            if ("Permission denied" in early) { to(State.Failed(if (saidNo()) Why.SAID_NO else Why.KEY_NOT_ALLOWED)); was = false; if (wait(Order.TRY) == null) break; continue }
+            if ("Permission denied" in early) { ways = NAMED.find(early)?.groupValues?.get(1)?.split(',')?.toSet() ?: emptySet(); to(State.Failed(if (saidNo()) Why.SAID_NO else Why.KEY_NOT_ALLOWED)); was = false; if (wait(Order.TRY) == null) break; continue }
             // It did not get as far as a session. Looking says why.
             when (val l = known.look(computer.to)) {
                 is Look.Changed -> { to(State.Changed(l.before, l.now)); if (wait(Order.YES) == null) break; if (l.now == null) { known.forget(computer.to); continue }; if (!ask(l.now)) break }
@@ -106,10 +110,10 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
     /** Runs ssh until it ends and gives back its exit code. */
     private fun run(opened: () -> Unit): Int {
         val s = session; val size = s?.size ?: intArrayOf(cols, rows)
-        val p = ssh.connect(computer.to, agent, size[0], size[1], ssh.shell(name, token, computer.keepAlive, folder))
+        val p = ssh.connect(computer.to, agent, size[0], size[1], ssh.shell(name, token, computer.keepAlive, folder, curious && s == null))
         // The sign comes once, and it may arrive in pieces.
         early.setLength(0)
-        val watch = { b: ByteArray, n: Int -> if (kept == null && early.length < 65_536) { early.append(String(b, 0, n, Charsets.ISO_8859_1)); sign.find(early)?.let { kept = it.groupValues[1] == "kept"; early.setLength(0); orders += Order.OPEN } } }
+        val watch = { b: ByteArray, n: Int -> if (kept == null && early.length < 262_144) { early.append(String(b, 0, n, Charsets.ISO_8859_1)); sign.find(early)?.let { if (curious) others = KNOWS(token).findAll(early).map { f -> f.groupValues[1].split(';') }.filter { f -> f.size == 5 }.toList(); kept = it.groupValues[1] == "kept"; early.setLength(0); orders += Order.OPEN } } }
         val end = { _: Int -> orders += Order.END }
         val now = if (s == null) Session(p, cols, rows, tap = watch, onEnd = end).also { session = it } else s.also { it.again(p, watch) }
         if (closed) now.hangup()
@@ -128,5 +132,5 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
         to(State.Lost(stays, SystemClock.elapsedRealtime() + pause)); wait(Order.TRY, Order.NETWORK, millis = pause)
         return !closed
     }
-    private companion object { val PAUSES = intArrayOf(1, 2, 4, 8, 15, 30) }
+    private companion object { val PAUSES = intArrayOf(1, 2, 4, 8, 15, 30); val NAMED = Regex("Permission denied \\(([a-z0-9,-]*)\\)"); fun KNOWS(word: String) = Regex("\u001b\\]7700;$word;knows;([^\u0007]*)\u0007") }
 }
