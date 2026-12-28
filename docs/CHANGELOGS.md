@@ -10,6 +10,8 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - Security problems now go to GoreeCloud Support.
 - 0.1.0-dev.2: the colors of a new computer stay in one row on a narrow phone.
 - 0.1.0-dev.2: a new file can only be made once its folder is there. Before, a tap that came too early lost what was typed.
+- 0.1.0-dev.3: a phone gets into a server without another terminal app: with the password once, through a server that knows both, or with a code. Adding a computer only needs its address and a user name.
+- 0.1.0-dev.3: a key is no longer lost when the last line of `authorized_keys` has no end.
 - 0.1.0-dev.3: servers in the home network can be reached on Android 17. Android asks once, and the app says it plainly if the answer was no. Before, such a server only seemed to be silent. The tests had used a server on the USB cable, which Android does not block.
 
 ## December 26, 2026
@@ -29,6 +31,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-28T01:10:46+00:00 |
+| Last edited | 2026-12-28T02:14:35+00:00 |

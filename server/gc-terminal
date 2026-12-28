@@ -6,7 +6,7 @@ The code holds the address of this computer, how to recognize it, and a key that
 to hand over the phone's own key. Nothing is let in before someone says yes here. It needs Python 3.8 and OpenSSH, no
 administrator rights, and no open port of its own. It changes one file, ~/.ssh/authorized_keys.
 """
-import argparse, base64, fcntl, getpass, hashlib, os, re, select, shutil, socket, subprocess, sys, tempfile, time
+import argparse, base64, fcntl, getpass, hashlib, os, re, select, shutil, signal, socket, subprocess, sys, tempfile, time
 
 SSH = os.path.expanduser("~/.ssh"); KEYS = os.path.join(SSH, "authorized_keys"); MARK = "gc-terminal-once"; LIVES = 300
 PHONE = re.compile(r"(ecdsa-sha2-nistp256|ssh-ed25519) [A-Za-z0-9+/]{40,400}={0,2}")
@@ -228,8 +228,14 @@ def main():
     p = argparse.ArgumentParser(prog="gc-terminal", description="Lets a phone with GoreeCloud Terminal into this computer."); s = p.add_subparsers(dest="what", required=True)
     a = s.add_parser("add", help="show a code for a phone to scan"); a.add_argument("--address", action="append", help="where the phone finds this computer; can be given more than once"); a.add_argument("--port", type=int); a.add_argument("--name", help="how the phone calls this computer"); a.add_argument("--text", action="store_true", help="show the code as text")
     c = s.add_parser("accept"); c.add_argument("room"); o = p.parse_args()
+    # A window that is closed, or a line that breaks, ends it like Ctrl+C. The key that works once must not stay behind.
+    def end(*_): raise KeyboardInterrupt
+    for s in (signal.SIGHUP, signal.SIGTERM): signal.signal(s, end)
     try: sys.exit(add(o) if o.what == "add" else accept(o.room))
-    except KeyboardInterrupt: print("\nEnded. Nothing was changed."); sys.exit(130)
+    except KeyboardInterrupt:
+        try: print("\nEnded. Nothing was changed.", flush=True)
+        except OSError: pass
+        sys.exit(130)
 
 
 if __name__ == "__main__": main()

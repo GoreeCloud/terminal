@@ -3,6 +3,7 @@ package com.goreecloud.terminal.ui
 
 import android.util.Size
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -34,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -52,7 +52,7 @@ fun ScanScreen(says: String?, busy: String?, found: (String) -> Unit, back: () -
 }
 @Composable
 private fun Eye(ready: (Camera?) -> Unit, found: (String) -> Unit) {
-    val c = LocalContext.current as ComponentActivity; val now by rememberUpdatedState(found)
+    val c = LocalActivity.current as ComponentActivity; val now by rememberUpdatedState(found)
     val view = remember { PreviewView(c).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FILL_CENTER } }
     DisposableEffect(Unit) {
         val look = Executors.newSingleThreadExecutor(); var gone = false; var all: ProcessCameraProvider? = null; val f = ProcessCameraProvider.getInstance(c)
