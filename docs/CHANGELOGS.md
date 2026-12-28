@@ -10,6 +10,7 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - Security problems now go to GoreeCloud Support.
 - 0.1.0-dev.2: the colors of a new computer stay in one row on a narrow phone.
 - 0.1.0-dev.2: a new file can only be made once its folder is there. Before, a tap that came too early lost what was typed.
+- 0.1.0-dev.3: servers in the home network can be reached on Android 17. Android asks once, and the app says it plainly if the answer was no. Before, such a server only seemed to be silent. The tests had used a server on the USB cable, which Android does not block.
 
 ## December 26, 2026
 - Started the project with its plan, its approved icon and five approved drawings.
@@ -28,6 +29,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.6 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-27T15:18:24+00:00 |
+| Last edited | 2026-12-28T01:10:46+00:00 |

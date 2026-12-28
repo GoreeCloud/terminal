@@ -33,7 +33,7 @@ class Line(private val ssh: Ssh, private val known: KnownHosts, private val agen
         /** The person or the program on the server ended it. */
         class Ended(val code: Int) : State
     }
-    enum class Why { NAME, REFUSED, TIME, NO_NETWORK, KEY_NOT_ALLOWED, SAID_NO, OTHER }
+    enum class Why { NAME, REFUSED, TIME, NO_NETWORK, KEY_NOT_ALLOWED, SAID_NO, OTHER, /** Android keeps the app out of the network around the phone. [Near] finds that out, not the line. */ NEAR }
     private enum class Order { YES, TRY, NETWORK, END, OPEN, CLOSE }
 
     @Volatile var state: State = State.Connecting; private set

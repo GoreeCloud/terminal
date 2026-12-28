@@ -145,7 +145,8 @@ class ScreensTest {
         }
     }
     @Test fun connecting() = page("connecting", "Going to Home Server") { Connecting("Home Server") }
-    @Test fun notConnected() = page("not-connected", "does not know this phone yet", work = { press("Try now", "retry"); press("Keys", "keys") }) { Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); NotConnected("Home Server", "home.example", 22, Line.Why.KEY_NOT_ALLOWED, act("retry"), act("keys"), act("close")) } }
+    @Test fun notConnected() = page("not-connected", "does not know this phone yet", work = { press("Try now", "retry"); press("Keys", "keys") }) { Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); NotConnected("Home Server", "home.example", 22, Line.Why.KEY_NOT_ALLOWED, act("retry"), act("keys"), act("allow"), act("close")) } }
+    @Test fun blockedByAndroid() = page("blocked", "Android blocks the way", work = { press("Allow it", "allow"); press("Close", "close") }) { Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); NotConnected("Home Server", "home.example", 22, Line.Why.NEAR, act("retry"), act("keys"), act("allow"), act("close")) } }
     @Test fun writesLikeAPerson() {
         fun main(w: () -> Unit) = tool.runOnMainSync(w)
         val v = code("a:\n  - b: 1\n"); val o = android.view.inputmethod.EditorInfo()
