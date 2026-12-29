@@ -3,7 +3,7 @@
 No version is released. Previews for my own phone start with 0.1.0-dev.1.
 
 ## December 29, 2026
-- Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification is still needed.
+- Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification confirmed the name changed, but the failure screenshot showed that the server already knew the phone. The password and trusted-server setup test had run before the first-start test and vouched for the same disposable SSH endpoint. Run the first-start test first, assert both starts are untrusted, and wait for its saved host to be forgotten before the setup test. The exact host-key comparison remains required. Hosted verification is still needed.
 
 ## December 27, 2026
 - Linked all approved screens into one app, 0.1.0-dev.1: first start, adding and importing computers, sessions, files and the editor.
@@ -34,6 +34,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.9 |
+| Internal document revision | rev.10 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-29T11:32:00+00:00 |
+| Last edited | 2026-12-29T12:02:00+00:00 |

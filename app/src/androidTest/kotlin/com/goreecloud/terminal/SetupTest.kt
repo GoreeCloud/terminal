@@ -48,8 +48,11 @@ class SetupTest {
         val a = tool.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); tool.runOnMainSync { a.setShowWhenLocked(true) }
         try {
             // With the password, once. A wrong one is told apart, and the keys that were there stay.
+            val endpoint = Computer(host, port, "newcomer")
+            assertNull("the disposable server must be unknown at the start", desk.known.find(endpoint))
+            assertFalse("no earlier test may vouch for this endpoint", desk.known.vouched(endpoint, HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!))))
             Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port newcomer@$host"); Finger.press("Name, color and port"); Finger.writeVisible("What you call it", "New Server"); Finger.press("Connect")
-            Finger.waits("Is this really New Server?"); Finger.press("It matches"); Finger.waits("Your password, just this once"); Finger.sizes("the password"); Finger.write("Password of newcomer", "not this one"); Finger.press("Let this phone in"); Finger.waits("This password was not right", 60)
+            Finger.waits("Is this really New Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == print }); Finger.press("It matches"); Finger.waits("Your password, just this once"); Finger.sizes("the password"); Finger.write("Password of newcomer", "not this one"); Finger.press("Let this phone in"); Finger.waits("This password was not right", 60)
             Finger.write("Password of newcomer", args.getString("password")!!); Finger.press("Let this phone in"); open("newcomer")
             run("grep -c . ~/.ssh/authorized_keys", "2"); main { desk.close(desk.open.last()) }
             // A server that knows another one. It asks for the password of its own key, and the phone passes the question on.

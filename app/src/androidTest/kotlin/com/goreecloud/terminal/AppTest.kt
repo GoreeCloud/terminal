@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.goreecloud.terminal.engine.Frame
 import com.goreecloud.terminal.engine.Keys
+import com.goreecloud.terminal.ssh.Computer
 import com.goreecloud.terminal.ssh.DeviceKey
 import com.goreecloud.terminal.ssh.HostKey
 import com.goreecloud.terminal.ssh.Line
@@ -35,9 +36,14 @@ class AppTest {
         if (Build.VERSION.SDK_INT >= 33) tool.uiAutomation.grantRuntimePermission(context.packageName, "android.permission.POST_NOTIFICATIONS")
         val a = tool.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); tool.runOnMainSync { a.setShowWhenLocked(true) }
         try {
-            // A computer that nobody has met.
+            // A computer that nobody has met. SetupTest must run after this test:
+            // it vouches for another account on this same disposable SSH endpoint.
+            val to = Computer(host, port.toInt(), user)
+            val expectedKey = HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!))
+            assertNull("the fresh test server has not been accepted", desk.known.find(to))
+            assertTrue("the fresh test server has not been vouched for", !desk.known.vouched(to, expectedKey))
             Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port $user@$host"); Finger.press("Name, color and port"); Finger.writeVisible("What you call it", "Home Server"); Finger.press("Connect")
-            Finger.waits("Is this really Home Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!)).code })
+            Finger.waits("Is this really Home Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == expectedKey.code })
             Finger.press("It matches"); until("the session, it is ${main { desk.open.map { it.state.javaClass.simpleName } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
             // It knows one more computer and says so, once. SetupTest adds it.
             Finger.waits("It knows one more computer"); Finger.press("Open Home Server")
@@ -59,7 +65,13 @@ class AppTest {
             // Closed and opened again at once, several times. Nothing of the one before may get in the way.
             repeat(3) { n -> main { desk.close(desk.open.last()); desk.connect(desk.computers.single()) }; until("again at once ($n), it is ${main { desk.open.map { it.state.javaClass.simpleName + ((it.state as? Line.State.Failed)?.why ?: "") } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } } }; Thread.sleep(2000); run("echo still\$((1+1))", "still2")
         } catch (e: AssertionError) { Finger.picture("app-broken"); throw e }
-        finally { main { desk.closeAll() }; until("the service ends", 15) { "ServiceRecord" !in shell("dumpsys activity services ${context.packageName}") }; a.finish(); tool.waitForIdleSync() }
+        finally {
+            // Release this disposable test's saved computer before SetupTest starts.
+            main { desk.closeAll(); (context.applicationContext as App).nav.home(); desk.computers.toList().forEach(desk::forget) }
+            until("the service ends", 15) { "ServiceRecord" !in shell("dumpsys activity services ${context.packageName}") }
+            until("the test server is no longer known", 15) { desk.known.find(Computer(host, port.toInt(), user)) == null }
+            a.finish(); tool.waitForIdleSync()
+        }
     }
     /** An OpenSSH settings file from another computer. */
     @Test fun bringsComputers() {
