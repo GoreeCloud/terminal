@@ -13,6 +13,7 @@ internal object Native {
     @JvmStatic external fun event(h: Long, out: LongArray): ByteArray?
     @JvmStatic external fun resize(h: Long, cols: Int, rows: Int, w: Int, ht: Int)
     @JvmStatic external fun scroll(h: Long, delta: Int)
+    @JvmStatic external fun snapshot(h: Long, limit: Int): ByteArray?
     @JvmStatic external fun frame(h: Long, buffer: ByteBuffer, all: Boolean): Int
     @JvmStatic external fun key(h: Long, key: Int, mods: Int, letter: Int): ByteArray?
     @JvmStatic external fun spawn(argv: Array<ByteArray>, env: Array<ByteArray>, cols: Int, rows: Int, out: IntArray)

@@ -1,6 +1,6 @@
 # Planned features
 
-Everything here is planned. Nothing is built.
+Everything here is planned unless the implementation evidence says otherwise.
 
 ## Signature features
 
@@ -51,6 +51,14 @@ Grouped and searchable settings, AI, privacy, support center, bug report, featur
 | Document control | Value |
 | --- | --- |
 | Status | Planning |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T09:26:58+00:00 |
+| Last edited | 2026-12-29T01:35:06+00:00 |
+
+## Independent Android targets and shared capabilities
+
+Terminal: local shell, bundled qualified tools and ordinary SSH commands/aliases to other servers. Terminal Remote: remembered profiles and quick access after setup; no local root, shell, packages, arbitrary process execution or local fallback. Both: native YAML/YML, ENV and Compose configuration editing; native Docker/Compose client views and typed host operations over authorized SSH contexts. No Android Docker daemon is required. Secure file conflicts and secrets; no public unauthenticated Docker socket or implied production authority.
+
+Copy All Text: copy retained primary-screen scrollback and active screen without manual selection; preserve logical lines and Unicode, omit control sequences, report limits explicitly. Visible/selected text, last-command copy where known, sensitive clipboard controls and user-selected large-output export are separate actions. Current development introduces an internal bounded snapshot adapter only; no clipboard or UI action is claimed. Alternate screen is refused by this initial adapter. Retention accounting, streaming export, clipboard UI and device qualification remain open.
+
+Semantic colors, alerts, badges and indicators: preserve ANSI, use qualified design tokens and trusted typed state, label unknowns, include text/icon equivalents, accessible light/dark and reduced motion. Updated drawings require approval. No new artwork is approved by this plan.

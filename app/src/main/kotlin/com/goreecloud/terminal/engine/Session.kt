@@ -87,6 +87,17 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
     }
     fun scroll(lines: Int) { lock.withLock { if (h != 0L) Native.scroll(h, lines) }; onChange() }
 
+    /**
+     * Plain-text snapshot of the retained primary screen and scrollback.
+     * Null means the entire snapshot exceeds the byte budget; no partial text is returned.
+     * The alternate screen and closed sessions are refused. This does not touch the clipboard.
+     */
+    internal fun snapshot(limit: Int = 262_144): String? = lock.withLock {
+        require(limit in 1..262_144)
+        check(h != 0L) { "the session is closed" }
+        Native.snapshot(h, limit)?.toString(Charsets.UTF_8)
+    }
+
     /** Brings [frame] up to date. False if nothing changed. */
     fun draw(frame: Frame, marks: MutableList<Mark>? = null): Boolean = lock.withLock {
         if (h == 0L) return false

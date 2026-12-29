@@ -95,6 +95,50 @@ class EngineTest {
         Paste.read("cd /srv\nsudo rm -rf old").use { p -> assertTrue(p.ask()); assertEquals(1, p.riskLine(0)); assertEquals("Deletes a folder for good", p.risk(0)) }
         try { Blocks.new(0); fail("a limit of 0") } catch (_: com.goreecloud.terminal.core.CodiException) {}
     }
+    @Test fun snapshotIncludesScrollbackWithoutChangingViewport() =
+        shell("printf 'first\\n  second\\nthird\\nfourth\\nfifth\\n\\033[31mabcdefghi\\033[0m\\nend\\n'; sleep 30", cols = 8, rows = 3).use { s ->
+            until("last line") { s.lines().any { it == "end" } }
+            s.scroll(-2)
+            val before = s.lines()
+            val copy = s.snapshot() ?: error("unexpected size limit")
+            assertTrue(copy.contains("first\n  second\nthird\nfourth\nfifth\nabcdefghi\nend"))
+            assertFalse(copy.contains('\u001b'))
+            assertEquals(before, s.lines())
+            assertNull(s.snapshot(4))
+            assertEquals(copy, s.snapshot())
+        }
+
+    @Test fun snapshotDoesNotCrossSessions() =
+        shell("printf 'one\\n'; sleep 30").use { a ->
+            shell("printf 'two\\n'; sleep 30").use { b ->
+                until("one") { a.lines().contains("one") }
+                until("two") { b.lines().contains("two") }
+                assertTrue(a.snapshot()!!.contains("one"))
+                assertFalse(a.snapshot()!!.contains("two"))
+                assertTrue(b.snapshot()!!.contains("two"))
+                assertFalse(b.snapshot()!!.contains("one"))
+            }
+        }
+
+    @Test fun snapshotRefusesAlternateScreenAndClosedSession() {
+        val s = shell("printf 'normal\\n\\033[?1049h\\033[Hother\\n'; sleep 30")
+        s.use {
+            until("alternate screen") { s.lines().contains("other") }
+            try { s.snapshot(); fail("alternate screen was accepted") } catch (_: IllegalStateException) {}
+        }
+        try { s.snapshot(); fail("closed session was accepted") } catch (_: IllegalStateException) {}
+    }
+
+    @Test fun snapshotPreservesUtf8AndRemovesControlSequences() =
+        shell("printf 'e\\314\\201 \\346\\274\\242 \\360\\237\\230\\200\\n\\033]52;c;YQ==\\007end\\n'; sleep 30").use { s ->
+            until("end") { s.lines().contains("end") }
+            val copy = s.snapshot()!!
+            assertTrue(copy.contains("e\u0301 漢 😀"))
+            assertTrue(copy.contains("end"))
+            assertFalse(copy.contains("YQ=="))
+            assertFalse(copy.contains('\u001b'))
+        }
+
     @Test fun targetsTheCurrentAndroid() {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(37, c.applicationInfo.targetSdkVersion)
