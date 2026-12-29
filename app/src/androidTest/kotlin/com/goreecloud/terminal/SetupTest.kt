@@ -48,7 +48,7 @@ class SetupTest {
         val a = tool.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); tool.runOnMainSync { a.setShowWhenLocked(true) }
         try {
             // With the password, once. A wrong one is told apart, and the keys that were there stay.
-            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port newcomer@$host"); Finger.press("Name, color and port"); Finger.write("What you call it", "New Server"); Finger.press("Connect")
+            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port newcomer@$host"); Finger.press("Name, color and port"); Finger.writeVisible("What you call it", "New Server"); Finger.press("Connect")
             Finger.waits("Is this really New Server?"); Finger.press("It matches"); Finger.waits("Your password, just this once"); Finger.sizes("the password"); Finger.write("Password of newcomer", "not this one"); Finger.press("Let this phone in"); Finger.waits("This password was not right", 60)
             Finger.write("Password of newcomer", args.getString("password")!!); Finger.press("Let this phone in"); open("newcomer")
             run("grep -c . ~/.ssh/authorized_keys", "2"); main { desk.close(desk.open.last()) }

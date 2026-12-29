@@ -36,7 +36,7 @@ class AppTest {
         val a = tool.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); tool.runOnMainSync { a.setShowWhenLocked(true) }
         try {
             // A computer that nobody has met.
-            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port $user@$host"); Finger.press("Name, color and port"); Finger.write("What you call it", "Home Server"); Finger.press("Connect")
+            Finger.waits("Which computer first?"); Finger.press("Add a computer"); Finger.write("Address", "ssh -p $port $user@$host"); Finger.press("Name, color and port"); Finger.writeVisible("What you call it", "Home Server"); Finger.press("Connect")
             Finger.waits("Is this really Home Server?"); assertTrue("the code of the server", Finger.nodes().any { it.text?.toString()?.replace(" ", "") == HostKey("ssh-ed25519", Base64.getDecoder().decode(args.getString("hostkey")!!)).code })
             Finger.press("It matches"); until("the session, it is ${main { desk.open.map { it.state.javaClass.simpleName } }}", 40) { main { desk.open.lastOrNull()?.state is Line.State.Open } }
             // It knows one more computer and says so, once. SetupTest adds it.

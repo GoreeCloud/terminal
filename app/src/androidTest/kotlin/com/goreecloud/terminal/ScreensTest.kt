@@ -115,6 +115,7 @@ class ScreensTest {
         Finger.press("Name, color and port"); until("the rest is there") { Finger.nodes().any { it.contentDescription == "Grey" } }; Finger.picture("add-more")
         val r = android.graphics.Rect(); assertEquals("the colors are in one row", 1, listOf("Green", "Red", "Blue", "Yellow", "Violet", "Grey").map { c -> Finger.nodes().first { it.contentDescription == c }.getBoundsInScreen(r); r.top }.toSet().size)
         Finger.press("Blue"); press("Connect", "Home Server sam@home-server.example:2222 BLUE")
+        Finger.writeVisible("What you call it", "A named computer"); press("Connect", "A named computer sam@home-server.example:2222 BLUE")
     }) { AddScreen(null, Saved.Color.GREEN, "", act("back"), act("keys"), act("scan"), act("bring")) { did += "${it.name} ${it.to.user}@${it.to.host}:${it.to.port} ${it.color}" } }
     @Test fun change() = page("change", "Cloud Server", work = { press("Key", "keys"); press("Save", "Cloud Server sam@cloud.example") }) { AddScreen(cloud, Saved.Color.GREEN, "This phone, asks for your fingerprint", act("back"), act("keys"), act("scan"), act("bring")) { did += "${it.name} ${it.to.user}@${it.to.host}" } }
     @Test fun passwordOnce() = page("password", "Your password, just this once", work = {
