@@ -33,11 +33,15 @@ Each step ends when its gate passes, not on a date. Order of platforms: Android 
 | Codi is too slow for heavy output | Output goes straight to libghostty-vt. Codi handles sessions and rules, not every byte |
 | libghostty-vt changes | Pin an exact version and build it from source |
 | Android developer verification reaches every app in 2027 | Decide on registration before other people depend on the app |
-| Too much at once | The local shell and Linux wait until SSH is in daily use |
+| Too much at once | Local and Remote work can progress independently once the boundary contract is established |
+
+## Android split clarification
+
+The independent local-plus-SSH and remembered remote-only targets can progress independently after their shared boundary is established. Remote may reuse the existing preview application ID only after verifying signer and migration. Both require YAML/ENV and Docker/Compose management, Copy All Text and semantic indicators. Advance copy snapshot engine before approved UI, then clipboard/export, retained-history accounting, and exact-device acceptance. Candidate is evidence-based and independent of the other target; the daily-use trial remains validation evidence, not a fixed Candidate waiting period.
 
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.6 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-27T15:18:24+00:00 |
+| Last edited | 2027-01-01T20:55:00+00:00 |

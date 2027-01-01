@@ -147,6 +147,53 @@ JNIEXPORT void JNICALL Java_com_goreecloud_terminal_engine_Native_scroll(JNIEnv 
     ghostty_terminal_scroll_viewport(of(h)->t, v);
 }
 
+// The session holds its lock throughout. Never change the viewport, active selection or clipboard.
+JNIEXPORT jbyteArray JNICALL Java_com_goreecloud_terminal_engine_Native_snapshot(JNIEnv *e, jclass c, jlong h, jint limit) {
+    (void)c;
+    if (limit < 1 || limit > 262144) { fail(e, "invalid snapshot limit"); return NULL; }
+    GhosttyTerminal t = of(h)->t;
+    GhosttyTerminalScreen screen;
+    uint16_t cols = 0;
+    size_t rows = 0, needed = 0, written = 0;
+    GhosttyFormatter f = NULL;
+    GhosttySelection selection = {0};
+    uint8_t *buf = NULL;
+    jbyteArray result = NULL;
+    bool unwrap = true;
+    if (ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen) != GHOSTTY_SUCCESS ||
+        screen != GHOSTTY_TERMINAL_SCREEN_PRIMARY) {
+        fail(e, "full scrollback is unavailable on the alternate screen");
+        return NULL;
+    }
+    if (ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_COLS, &cols) != GHOSTTY_SUCCESS ||
+        ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_TOTAL_ROWS, &rows) != GHOSTTY_SUCCESS ||
+        !cols || !rows || rows - 1 > UINT32_MAX) goto error;
+    GhosttyPoint first = { .tag = GHOSTTY_POINT_TAG_SCREEN, .value = { .coordinate = { .x = 0, .y = 0 } } };
+    GhosttyPoint last = { .tag = GHOSTTY_POINT_TAG_SCREEN, .value = { .coordinate = { .x = (uint16_t)(cols - 1), .y = (uint32_t)(rows - 1) } } };
+    if (ghostty_terminal_grid_ref(t, first, &selection.start) != GHOSTTY_SUCCESS ||
+        ghostty_terminal_grid_ref(t, last, &selection.end) != GHOSTTY_SUCCESS ||
+        ghostty_formatter_terminal_new(NULL, &f, t) != GHOSTTY_SUCCESS ||
+        ghostty_formatter_set(f, GHOSTTY_FORMATTER_OPT_SELECTION, &selection) != GHOSTTY_SUCCESS ||
+        ghostty_formatter_set(f, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrap) != GHOSTTY_SUCCESS) goto error;
+    GhosttyResult query = ghostty_formatter_format_buf(f, NULL, 0, &needed);
+    if (query != GHOSTTY_OUT_OF_SPACE && query != GHOSTTY_SUCCESS) goto error;
+    // NULL is an explicit too-large result; never allocate or return a partial copy.
+    if (needed > (size_t)limit) goto done;
+    if (needed) {
+        buf = malloc(needed);
+        if (!buf || ghostty_formatter_format_buf(f, buf, needed, &written) != GHOSTTY_SUCCESS || written != needed) goto error;
+    }
+    result = (*e)->NewByteArray(e, (jsize)needed);
+    if (result && needed) (*e)->SetByteArrayRegion(e, result, 0, (jsize)needed, (const jbyte *)buf);
+    goto done;
+error:
+    fail(e, "the terminal snapshot could not be read");
+done:
+    free(buf);
+    ghostty_formatter_free(f);
+    return result;
+}
+
 // One frame, for the screen to draw. The buffer holds 32-bit numbers:
 //   0 changed (0 no, 1 some lines, 2 all)   1 columns   2 lines   3 cursor column or -1   4 cursor line   5 cursor shape   6 text color   7 background
 //   8 the number of the first line on the screen, counted from the start of the session   9 numbers used after the lines

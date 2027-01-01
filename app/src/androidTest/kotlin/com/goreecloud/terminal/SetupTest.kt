@@ -59,7 +59,9 @@ class SetupTest {
             main { desk.save(Saved(0, "Home Server", Computer(host, port, "tester"))) { desk.connect(it).also(nav::to) } }; open("tester")
             Finger.waits("It knows one more computer"); Finger.sizes("ready"); assertTrue(Finger.says("cloud@$host")); val other = main { desk.open.last().others.single() }; assertTrue("it says how it recognizes the other one", "ssh-ed25519" in other.keys)
             Finger.press("Add"); Finger.waits("Home Server asks", 60); assertTrue(Finger.says("id_cloud")); Finger.picture("app-asks"); Finger.write("passphrase", "wrong"); Finger.press("Go on"); Finger.waits("Home Server asks again", 60); Finger.write("passphrase", "open sesame"); Finger.press("Go on")
-            until("Cloud Server is in: ${main { other.state to other.says }}", 60) { main { other.state == Desk.Other.State.IN } }; Finger.picture("app-ready"); desk.known.forget(other.to.to); Finger.press("Open")
+            until("Cloud Server is in: ${main { other.state to other.says }}", 60) { main { other.state == Desk.Other.State.IN } }
+            // The screen follows a moment later. Until then, the only button with this word is "Open Home Server".
+            until("the button Open") { Finger.nodes().any { it.isClickable && Finger.words(it).split(" ").toSet() == setOf("Open") } }; Finger.picture("app-ready"); desk.known.forget(other.to.to); Finger.press("Open")
             // Nobody has to compare its code, because Home Server already knew it.
             open("cloud"); run("whoami", "cloud"); assertEquals(print, desk.known.find(other.to.to)?.code)
             // It forgets the phone, and takes no passwords. Home Server helps again.

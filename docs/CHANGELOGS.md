@@ -7,6 +7,10 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - 0.1.0-dev.3: two computers can be added at the same time. They go one after the other, and each question waits for its own answer. Before, the second question took the place of the first, which then hung for three minutes.
 - `gc-terminal add` always counts its 5 minutes in the time zone of the computer, like the SSH server does.
 - 0.1.0-dev.3: OpenSSH 10.7p2 takes the place of 10.6p2. It repairs many faults. The gravest one in the client could not be reached in this app.
+- The engine can give the whole text of a session at once, up to 256 KB, without changing the view or the clipboard. No button uses it yet: copying waits for its drawing.
+- Test only: the setup test waits for the button "Open" before it taps. On a slow emulator it tapped "Open Home Server" instead, and then waited for the wrong computer.
+- 0.1.0-dev.3: on a small screen with the keyboard open, the picture on the password screen makes room, so that both buttons can be seen.
+- 0.1.0-dev.3: nothing that is typed in the app is offered to the password manager of the phone. Before, Bitwarden asked whether it may keep a password that Terminal promises to forget. Found on a real phone, because an emulator has no password manager.
 
 ## December 29, 2026
 - Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification confirmed the name changed, but the failure screenshot showed that the server already knew the phone. The password and trusted-server setup test had run before the first-start test and vouched for the same disposable SSH endpoint. Run the first-start test first, assert both starts are untrusted, and wait for its saved host to be forgotten before the setup test. The exact host-key comparison remains required. All tests passed on GitHub afterwards.
@@ -40,6 +44,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.12 |
+| Internal document revision | rev.13 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-01T20:40:00+00:00 |
+| Last edited | 2027-01-01T20:55:00+00:00 |
