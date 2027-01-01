@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +44,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.password
@@ -55,9 +59,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.goreecloud.terminal.Desk
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
+import com.goreecloud.terminal.Desk
 
 /** The key of the drawings. [x] and [y] are its middle. */
 private fun DrawScope.key(x: Float, y: Float, s: Float, turn: Float = 0f) = withTransform({ translate(x, y); rotate(turn, Offset.Zero); scale(s, s, Offset.Zero) }) {
@@ -95,7 +99,9 @@ private fun DrawScope.keyPhone(x: Float, y: Float, w: Float, h: Float, inside: C
 fun PasswordOnce(name: String, user: String, says: String?, busy: Boolean, go: (CharArray) -> Unit, other: () -> Unit) = Question("Connecting to $name…", "The password, once", Ink.raised) {
     var word by remember { mutableStateOf("") }
     fun use() { if (word.isNotEmpty() && !busy) { val w = word.toCharArray(); word = ""; go(w) } }
-    Drawing(322f, 92f, "The key of the phone goes to the server") { phone(4f, 0f, 56f, 92f, Ink.black); dots("M76 46h38", Ink.amber, 6f, 13f); key(152f, 46f, .95f, -90f); dots("M190 46h34", Color(0xFF5A5E69), 6f, 13f); server(238f, 8f, 80f, 35f, 6f, Ink.green, Ink.black) }
+    // On a small screen with the keyboard open, the picture makes room, so that both buttons can be seen.
+    val edges = WindowInsets.safeDrawing; val density = LocalDensity.current; val free = with(density) { (LocalWindowInfo.current.containerSize.height - edges.getTop(density) - edges.getBottom(density)).toDp() }
+    if (free >= 525.dp) Drawing(322f, 92f, "The key of the phone goes to the server") { phone(4f, 0f, 56f, 92f, Ink.black); dots("M76 46h38", Ink.amber, 6f, 13f); key(152f, 46f, .95f, -90f); dots("M190 46h34", Color(0xFF5A5E69), 6f, 13f); server(238f, 8f, 80f, 35f, 6f, Ink.green, Ink.black) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Title("Your password, just this once", size = 26.sp); Words("It lets this phone’s key into $name. From then on, your fingerprint is enough.", color = Ink.soft) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Secret("Password of $user on $name", says != null, busy, word, { word = it }, ::use)
