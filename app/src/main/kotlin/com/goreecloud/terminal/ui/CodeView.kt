@@ -23,6 +23,8 @@ import com.goreecloud.terminal.R
 /** Writes text with numbers beside the lines. Android's own text field does the writing, so every keyboard and screen reader works. Only the lines that can be seen get colors. */
 @SuppressLint("AppCompatCustomView") // There is no AppCompat in this app.
 class CodeView(context: Context) : EditText(context) {
+    // The text of a file is not for the password manager of the phone, see keptOut.
+    override fun getAutofillType() = AUTOFILL_TYPE_NONE
     private val d = resources.displayMetrics.density
     private val numbers = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = resources.getFont(R.font.jetbrains_mono_regular); textAlign = Paint.Align.RIGHT }
     private val fill = Paint()

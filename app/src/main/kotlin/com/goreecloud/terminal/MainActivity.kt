@@ -2,7 +2,6 @@
 package com.goreecloud.terminal
 
 import android.Manifest
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -10,7 +9,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -49,7 +47,6 @@ class MainActivity : ComponentActivity(), Asks {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         // What a server prints is nobody's business in the list of recent apps. Before Android 13, only the whole window can be kept out of it.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        keepOutOfForms()
         setContent { Pages(desk, nav, this) }
         if (savedInstanceState == null) take(intent)
     }
@@ -85,6 +82,3 @@ class MainActivity : ComponentActivity(), Asks {
     override fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Terminal", text))
     private companion object { const val NEAR = "android.permission.ACCESS_LOCAL_NETWORK" }
 }
-
-/** Android offers what is typed to the password manager of the phone, and that one asks whether it may keep it. A password here is used once and forgotten, so nothing of this app is offered. */
-internal fun Activity.keepOutOfForms() { window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }

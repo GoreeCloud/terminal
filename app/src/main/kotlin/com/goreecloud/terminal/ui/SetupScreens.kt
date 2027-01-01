@@ -87,7 +87,7 @@ private fun DrawScope.keyPhone(x: Float, y: Float, w: Float, h: Float, inside: C
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Words(name, size = 14.sp, color = Ink.quiet, high = 1.4f)
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp)).background(Ink.black).border(2.dp, if (wrong) Ink.red else Ink.amber, RoundedCornerShape(18.dp)).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(value, { change(it.replace("\n", "")) }, Modifier.weight(1f).focusRequester(here).semantics(mergeDescendants = true) { contentDescription = name; if (!open) password() }, enabled = !busy, textStyle = TextStyle(Ink.text, 17.sp, fontFamily = if (open) Mono else null, letterSpacing = if (open) 0.sp else 3.sp), singleLine = true,
+            BasicTextField(value, { change(it.replace("\n", "")) }, Modifier.weight(1f).focusRequester(here).semantics(mergeDescendants = true) { contentDescription = name; keptOut(); if (!open) password() }, enabled = !busy, textStyle = TextStyle(Ink.text, 17.sp, fontFamily = if (open) Mono else null, letterSpacing = if (open) 0.sp else 3.sp), singleLine = true,
                 visualTransformation = if (open) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { done() }, cursorBrush = SolidColor(Ink.amber))
             Round("M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0", if (open) "Hide it" else "Show it", Color.Transparent) { open = !open }
         }

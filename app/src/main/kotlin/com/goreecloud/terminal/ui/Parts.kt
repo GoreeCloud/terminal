@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,6 +47,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +65,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.goreecloud.terminal.R
 import com.goreecloud.terminal.data.Saved
+
+/** Android offers what is typed in a field to the password manager of the phone, and that one asks whether it may keep it. A password here is used once and forgotten, so no field of this app is offered. */
+internal fun SemanticsPropertyReceiver.keptOut() { contentDataType = ContentDataType.None }
 
 /** The colors of the approved drawings. */
 internal object Ink {
@@ -125,7 +131,7 @@ internal object Lines {
     var here by remember { mutableStateOf(false) }
     Column(modifier, Arrangement.spacedBy(6.dp)) {
         Words(wrong ?: name, size = 14.sp, color = if (wrong != null) Ink.red else Ink.quiet, high = 1.4f)
-        BasicTextField(value, { v -> change(v.replace("\n", "")) }, Modifier.fillMaxWidth().onFocusChanged { here = it.isFocused }.semantics(mergeDescendants = true) { contentDescription = if (wrong != null) "$name. $wrong" else name },
+        BasicTextField(value, { v -> change(v.replace("\n", "")) }, Modifier.fillMaxWidth().onFocusChanged { here = it.isFocused }.semantics(mergeDescendants = true) { contentDescription = if (wrong != null) "$name. $wrong" else name; keptOut() },
             textStyle = TextStyle(Ink.text, if (mono) 16.sp else 17.sp, fontFamily = if (mono) Mono else null), singleLine = true, keyboardOptions = keys.copy(autoCorrectEnabled = false), keyboardActions = KeyboardActions { done() }, cursorBrush = SolidColor(Ink.amber),
             decorationBox = { inner -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp)).background(Ink.field).border(2.dp, if (here) Ink.amber else if (wrong != null) Ink.red else Color.Transparent, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.CenterStart) { inner() } })
     }
