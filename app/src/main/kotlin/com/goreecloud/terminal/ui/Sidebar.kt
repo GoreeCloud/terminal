@@ -55,7 +55,7 @@ fun Sidebar(open: List<Entry>, computers: List<Entry>, close: (() -> Unit)?, new
             Title("Terminal", size = 22.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) { if (open.isNotEmpty()) Part("Open now", open); if (computers.isNotEmpty()) Part("Computers", computers) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Main("New session", Modifier.weight(1f), 52.dp, new); if (settings != null) Round(Lines.SETTINGS, "Settings", Ink.off, 52.dp, settings) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Main("New session", Modifier.weight(1f), 52.dp, new); if (settings != null) Round(Lines.SETTINGS, "Settings", Ink.off, 52.dp, press = settings) }
     }
 }
 @Composable
