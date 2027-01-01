@@ -28,7 +28,7 @@ A terminal inside an AI tool is a remote control for servers. So the interface s
 | Part | License | Status |
 | --- | --- | --- |
 | libghostty-vt 1.1.0 | MIT | Built from source, works on a phone |
-| OpenSSH portable 10.6p2 | BSD-style | Built from source, works on a phone |
+| OpenSSH portable 10.7p2 | BSD-style | Built from source, works on a phone |
 | OpenSSL 3.5.10, only libcrypto | Apache-2.0 | Built from source, for OpenSSH |
 | JetBrains Mono 2.304 | OFL-1.1 | In the app |
 | SnakeYAML Engine 3.2 | Apache-2.0 | Checks YAML files |
@@ -42,6 +42,6 @@ Android and Linux only need standard OpenSSH servers. Nothing has to be installe
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.3 |
+| Internal document revision | rev.4 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2027-01-01T20:40:00+00:00 |
