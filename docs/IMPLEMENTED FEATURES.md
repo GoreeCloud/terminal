@@ -4,10 +4,11 @@ There is a first preview for my own phone, and no release. It covers most of ste
 
 ## The app
 
-74 of 74 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
+84 of 84 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
 
 - **One tap to log in:** a list of saved computers, and the same computers on the app's icon when it is held.
-- **Adding a computer:** by typing, by pasting an `ssh` line, or from an OpenSSH settings file.
+- **Adding a computer:** with its address and a user name, by pasting an `ssh` line, from an OpenSSH settings file, or by scanning a code.
+- **Letting the phone in:** with the password once, through a server that knows both, or with `gc-terminal add` on the server. After the first login, other computers that the server knows are offered.
 - **Servers at home:** Android 17 keeps apps out of the network around the phone. The app asks for it when such a server is opened, not before.
 - **First connection and changed computer:** a picture and a code to compare. A computer that has changed is stopped before anything is signed.
 - **A key that asks:** Android wants the fingerprint or the screen lock for each login. The protected part of the phone enforces it. Without a screen lock, the key does not ask, and the app says so.
@@ -17,7 +18,7 @@ There is a first preview for my own phone, and no release. It covers most of ste
 - **Editor:** line numbers, colors, undo, indent keys, search, marks at changed lines, and a check of YAML and JSON while writing. A mistake is explained and often mended. A change by someone else is never overwritten without asking.
 
 ### Not there yet
-- Passwords, keys from elsewhere, jump hosts, port forwarding, search in the output, copying from a session, settings, setup, tips and widgets.
+- Logging in with a password each time, keys from elsewhere, jump hosts, port forwarding, search in the output, copying from a session, settings, setup, tips and widgets.
 - The result beside a command does not appear in a session that tmux keeps, because tmux does not pass the marks on.
 - The setting "This is production" is saved, but nothing asks yet.
 - Wi-Fi, a mobile network, long use and the battery are not tested. The fingerprint question is not tested automatically.
@@ -73,6 +74,6 @@ The icon in four versions and ten drawings were approved on December 26, 2026, a
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.6 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-28T01:10:46+00:00 |
+| Last edited | 2026-12-28T02:14:35+00:00 |

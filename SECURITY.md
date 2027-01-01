@@ -3,7 +3,7 @@
 > The app is not finished. The rules marked in [what is tested](#what-is-tested) hold in the engine proof. The rest is planned.
 
 ## Rules
-1. An unknown host fingerprint always asks. A changed one stops the connection.
+1. An unknown host fingerprint asks, unless a code from the server itself, or a server that already let this phone in, has told it. A changed one stops the connection, and a code does not change that.
 2. Private keys are made in protected storage and are never exported. An imported key is kept encrypted, and the app says that it is weaker.
 3. Forwarding the key agent is off, and is allowed for one computer at a time.
 4. Text from a server is untrusted. It cannot read the clipboard, open a link, start a download or send input without permission.
@@ -13,9 +13,11 @@
 8. Every program in the package is built from pinned source. Nothing is downloaded and run.
 9. AI is off, sees only text that the person chose and checked, and can never run a command.
 10. Cryptography comes from OpenSSH and Android. This project never writes its own.
+11. A password for a server is used once, to put the key of the phone there. Terminal wipes it and saves it nowhere, and only types it after the server was recognized.
+12. A code from `gc-terminal add` holds a key that works once, for five minutes, and only to hand over a key. The server asks a person before it lets the phone in.
 
 ## Permissions
-Network, notifications, servers in the network around the phone (from Android 17 on, asked for when such a server is opened), the fingerprint question, and a service that keeps open sessions alive. Files on the phone are reached only through Android's own file picker. No root and no access to all files.
+Network, notifications, servers in the network around the phone (from Android 17 on, asked for when such a server is opened), the fingerprint question, and a service that keeps open sessions alive. The camera, only while a code is scanned. Pictures are looked at in memory and never kept. Files on the phone are reached only through Android's own file picker. No root and no access to all files.
 
 ## What must be refused
 Tests cover a changed host key, a removed key, hostile escape sequences, hidden characters in pasted text, very long lines, a locked phone, a full disk, and a link that hides its real address.
@@ -49,6 +51,6 @@ Tell [GoreeCloud Support](https://github.com/GoreeCloud/support/security/advisor
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.5 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-28T01:10:46+00:00 |
+| Last edited | 2027-01-01T20:20:00+00:00 |

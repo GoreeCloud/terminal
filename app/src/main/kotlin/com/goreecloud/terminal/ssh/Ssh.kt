@@ -25,7 +25,7 @@ class Ssh(context: Context) {
     val knownHosts = File(home, "known_hosts").apply { if (!exists()) createNewFile() }
     fun socket(name: String) = File(home, "agent-$name")
     /** Takes away what is left of sessions from before, when nothing is open yet. */
-    fun tidy() { home.listFiles { f -> Regex("(agent|config)-[sf][0-9]+").matches(f.name) }?.forEach { it.delete() } }
+    fun tidy() { home.listFiles { f -> Regex("(agent|config)-[sft][0-9]+|(enter|once|said|look).*").matches(f.name) }?.forEach { it.delete() } }
     private val surroundings = mapOf("TERM" to "xterm-256color", "COLORTERM" to "truecolor", "LANG" to "C.UTF-8", "HOME" to home.path, "PATH" to "/system/bin", "SHELL" to "/system/bin/sh")
 
     fun version(): String = ProcessBuilder(program.path, "-V").redirectErrorStream(true).start().run { inputStream.bufferedReader().readText().trim().also { waitFor() } }
@@ -44,12 +44,28 @@ class Ssh(context: Context) {
      * to it. Which of the two it is comes back as a sign that only this app reads. [token] keeps other output from posing as it.
      * With [folder], it starts there. A path can hold any letter, so it travels as numbers that no shell reads as a command.
      */
-    internal fun shell(name: String, token: String, keep: Boolean, folder: String? = null): String {
+    internal fun shell(name: String, token: String, keep: Boolean, folder: String? = null, others: Boolean = false): String {
         require(listOf(name, token).all { it.matches(Regex("[A-Za-z0-9-]+")) }) { "this name would be read as a command" }
         fun sign(w: String) = "printf \"\\033]7700;$token;$w\\007\""
         val plain = "${sign("plain")}; exec \"\${SHELL:-/bin/sh}\" -l"
         val go = folder?.let { f -> "cd \"$(printf \"" + f.toByteArray().joinToString("") { "\\%03o".format(it.toInt() and 255) } + "\")\"; " } ?: ""
-        return "exec sh -c '" + go + (if (keep) "if command -v tmux >/dev/null 2>&1; then ${sign("kept")}; exec tmux -u new-session -A -s $name; fi; " else "") + plain + "'"
+        return "exec sh -c '" + (if (others) Order.others(token) else "") + go + (if (keep) "if command -v tmux >/dev/null 2>&1; then ${sign("kept")}; exec tmux -u new-session -A -s $name; fi; " else "") + plain + "'"
+    }
+    /** Runs [command] after a login with what the person types, and not with a key. The computer has to be known already, so no password goes to a stranger. */
+    internal fun enter(to: Computer, command: String): Program {
+        val f = File(home, "enter").apply { writeText(settings(null).replace("PreferredAuthentications publickey", "PreferredAuthentications password,keyboard-interactive\nPubkeyAuthentication no\nNumberOfPasswordPrompts 1").replace("PasswordAuthentication no", "PasswordAuthentication yes").replace("KbdInteractiveAuthentication no", "KbdInteractiveAuthentication yes")) }
+        return Program.start(listOf(program.path, "-F", f.path, "-p", to.port.toString(), "-l", to.user, "-tt", "--", to.host, command), surroundings, WIDE, 24)
+    }
+    /** Hands [line] over with a key that works once, and gives back what the computer answered last. [asked] comes when a person has to agree there. */
+    internal fun handOver(to: Computer, key: String, line: String, asked: () -> Unit): String {
+        val once = File.createTempFile("once", null, home); val set = File.createTempFile("enter", null, home); val said = File.createTempFile("said", null, home)
+        try {
+            once.setReadable(false, false); once.setReadable(true, true); once.writeText(key)
+            set.writeText(settings(null).replace("IdentityFile none", "IdentityFile ${quoted(once)}\nIdentitiesOnly yes"))
+            val p = start(said, listOf("-F", set.path, "-T", "-p", to.port.toString(), "-l", to.user, "--", to.host, "add")); var last = ""
+            try { p.outputStream.use { it.write("$line\n".toByteArray()) }; p.inputStream.bufferedReader().forEachLine { l -> last = l.trim(); if (last == "asked") asked() } } catch (e: java.io.IOException) { } finally { p.destroy() }
+            return last
+        } finally { once.delete(); set.delete(); said.delete() }
     }
     /** Opens the files of a computer. The same rules hold as for a session. */
     fun files(to: Computer, agent: File): Sftp =
@@ -75,14 +91,14 @@ class Ssh(context: Context) {
     private fun start(said: File, args: List<String>): Process = ProcessBuilder(listOf(program.path) + args).redirectError(said).apply { environment().clear(); environment().putAll(surroundings) }.start()
     // Each agent has settings of its own. Otherwise two sessions that start together could use each other's key.
     private fun written(agent: File) = File(home, agent.name.replaceFirst("agent-", "config-")).apply { writeText(settings(agent)) }
-    internal fun settings(agent: File) = """
+    internal fun settings(agent: File?) = """
         Host *
         StrictHostKeyChecking yes
         UserKnownHostsFile ${quoted(knownHosts)}
         GlobalKnownHostsFile none
         UpdateHostKeys no
         VerifyHostKeyDNS no
-        IdentityAgent ${quoted(agent)}
+        IdentityAgent ${agent?.let(::quoted) ?: "none"}
         IdentityFile none
         PreferredAuthentications publickey
         PasswordAuthentication no
@@ -98,5 +114,6 @@ class Ssh(context: Context) {
         TCPKeepAlive yes
         LogLevel ERROR
     """.trimIndent() + "\n"
+    private companion object { /** So that no question breaks in the middle. */ const val WIDE = 500 }
     private fun quoted(f: File): String { require('"' !in f.path && '\n' !in f.path); return "\"${f.path.replace("%", "%%")}\"" }
 }

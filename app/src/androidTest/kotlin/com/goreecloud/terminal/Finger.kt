@@ -34,6 +34,24 @@ object Finger {
         val n = f() ?: throw AssertionError("no field says that it is $field: ${tree()}")
         n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }); tool.waitForIdleSync(); Thread.sleep(300)
     }
+    /** An ordinary, non-secret field whose exact value must be visible before proceeding. */
+    fun writeVisible(field: String, text: String) {
+        fun find() = nodes().firstOrNull { it.isEditable && nodes(it).any { c -> field in (c.contentDescription ?: "") } }
+        for (i in 0..8) {
+            val n = find()
+            if (n?.isVisibleToUser == true) break
+            // A field in the expanded form may exist in the tree before it is on screen.
+            if (n != null) n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+            if (find()?.isVisibleToUser != true)
+                nodes().filter { it.isScrollable }.forEach { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+            tool.waitForIdleSync(); Thread.sleep(250)
+        }
+        val n = find()?.takeIf { it.isVisibleToUser } ?: throw AssertionError("the field $field is not visible")
+        assertTrue("the field $field accepts text", n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }))
+        tool.waitForIdleSync()
+        // The action may be accepted before Compose has updated the screen.
+        until("the field $field contains the new value", 10) { find()?.text?.toString() == text }
+    }
     /** Everything that can be pressed has words and is large enough for a finger. What is cut off by the edge of the screen is left out. */
     fun sizes(where: String) {
         val m = context.resources.displayMetrics; val d = m.density; val r = Rect()

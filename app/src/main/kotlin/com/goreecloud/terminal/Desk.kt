@@ -26,6 +26,7 @@ import com.goreecloud.terminal.ssh.HostKey
 import com.goreecloud.terminal.ssh.KeyAgent
 import com.goreecloud.terminal.ssh.KnownHosts
 import com.goreecloud.terminal.ssh.Line
+import com.goreecloud.terminal.ssh.Order
 import com.goreecloud.terminal.ssh.Ssh
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -40,7 +41,7 @@ class Desk(private val app: Application) {
     private val io = Executors.newCachedThreadPool()
     private val order = Executors.newSingleThreadExecutor() // what is written to the list happens one after the other
     private val store by lazy { Computers(app) }
-    val ssh = Ssh(app); val known = KnownHosts(ssh); val approve = Approve(app); val near = Near(app)
+    val ssh = Ssh(app); val known = KnownHosts(ssh); val approve = Approve(app); val near = Near(app); val setup = Setup(this)
     private val notes = app.getSharedPreferences("desk", Context.MODE_PRIVATE)
 
     val computers = mutableStateListOf<Saved>()
@@ -60,11 +61,25 @@ class Desk(private val app: Application) {
         var lost by mutableStateOf<Long?>(null); internal set
         /** True for a moment after a lost signal came back. */
         var back by mutableStateOf(false); internal set
+        /** The ways in that the computer named when it did not know this phone. */
+        var ways: Set<String> = emptySet(); internal set
+        /** Computers that this one knows and this phone does not. They are offered once. */
+        val others = mutableStateListOf<Other>()
+        /** The person has seen them. */
+        var met by mutableStateOf(false)
         internal var agent: KeyAgent? = null
         var line: Line? = null; internal set
         internal var closed = false
         // Never used twice. The agent of a session that was just closed would otherwise take the socket of the next one with it.
         internal val socket = "s${serial.incrementAndGet()}"
+    }
+
+    /** A computer that another one knows. It is only saved once it lets this phone in. */
+    class Other internal constructor(val to: Saved, internal val keys: String) {
+        enum class State { NEW, BUSY, IN, NO }
+        var state by mutableStateOf(State.NEW); internal set
+        var says by mutableStateOf<String?>(null); internal set
+        var saved: Saved? = null; internal set
     }
 
     init {
@@ -79,21 +94,22 @@ class Desk(private val app: Application) {
     // The key of this phone.
     private fun lookAtKey(make: Boolean): DeviceKey? = synchronized(known) {
         val k = DeviceKey.find(KEY) ?: if (make) fresh(true) else null
-        val s = k?.let { KeyState(it.protection(), it.asks, it.line("terminal@phone")) }
+        val s = k?.let { KeyState(it.protection(), it.asks, it.line(NAME)) }
         main.post { key = s }; k
     }
     // Without a screen lock there is nothing that Android could ask for.
     private fun fresh(ask: Boolean): DeviceKey = if (ask && app.getSystemService(KeyguardManager::class.java).isDeviceSecure) try { DeviceKey.make(KEY, true) } catch (e: Exception) { DeviceKey.find(KEY)?.delete(); DeviceKey.make(KEY, false) } else DeviceKey.make(KEY, false)
+    internal fun deviceKey(): DeviceKey = lookAtKey(make = true)!!
     fun prepareKey() { io.execute { lookAtKey(make = true) } }
     /** Whether a key asks is part of the key, so another answer needs another key. The servers have to be told about it. */
     fun newKey(ask: Boolean) { io.execute { synchronized(known) { DeviceKey.find(KEY)?.delete(); fresh(ask) }; lookAtKey(make = false) } }
     /** One command for the computer that is to know this phone. It can be run twice without harm. */
-    fun addCommand(line: String) = "mkdir -p -m 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && grep -qxF '$line' ~/.ssh/authorized_keys || echo '$line' >> ~/.ssh/authorized_keys"
+    fun addCommand(line: String) = Order.copy(line)
 
     // Sessions.
     /** Goes to a computer. The session that is open there already is taken up again, unless a [folder] or [another] is wanted. */
     fun connect(c: Saved, folder: String? = null, another: Boolean = false): Open {
-        if (folder == null && !another) open.find { it.computer.id == c.id }?.let { return it }
+        if (folder == null && !another) open.find { it.computer.id == c.id }?.let { if (it.state is Line.State.Failed) it.line?.again(); return it }
         val o = Open(c)
         // The name on the server stays the same for the first, second, ... session, so that it is found again even after this phone was switched off.
         val place = generateSequence(1) { it + 1 }.first { n -> open.none { it.computer.id == c.id && places[it] == n } }; places[o] = place
@@ -101,11 +117,13 @@ class Desk(private val app: Application) {
         val now = System.currentTimeMillis(); order.execute { store.used(c.id, now) }
         computers.indexOfFirst { it.id == c.id }.takeIf { it >= 0 }?.let { computers[it] = computers[it].copy(used = now) }; shortcuts()
         val name = "gct-${mark()}-${c.id}-$place" + if (folder != null) "-${now / 1000}" else ""
+        // The first time, it also says which other computers it knows.
+        val curious = folder == null && !notes.getBoolean("asked-${c.id}", false)
         io.execute {
             val k = try { lookAtKey(make = true)!! } catch (e: Exception) { main.post { o.state = Line.State.Failed(Line.Why.OTHER) }; return@execute }
             near.ask(c.to.host)
             val a = KeyAgent(k, ssh.socket(o.socket)) { s -> !k.asks || approve.ask("Log in to ${c.name}", s) }
-            val l = Line(ssh, known, ssh.socket(o.socket), c, name, ::online, folder, { a.saidNo.also { a.saidNo = false } }, { !k.asks || approve.possible }) { l -> val s = reason(l.state, c); main.post { changed(o, l, s) } }
+            val l = Line(ssh, known, ssh.socket(o.socket), c, name, ::online, folder, { a.saidNo.also { a.saidNo = false } }, { !k.asks || approve.possible }, curious) { l -> val s = reason(l.state, c); main.post { changed(o, l, s) } }
             main.post { o.agent = a; o.line = l; if (o.closed) { l.close(); a.close() } else changed(o, l, l.state) }
         }
         return o
@@ -117,12 +135,38 @@ class Desk(private val app: Application) {
         if (o.line == null) o.line = l
         val before = o.state; o.state = s
         when (s) {
-            is Line.State.Open -> { if (o.since == null) o.since = s.since; if (before is Line.State.Lost) { o.back = true; main.postDelayed({ o.back = false }, 1600) }; o.lost = null }
+            is Line.State.Failed -> o.ways = l.ways
+            is Line.State.Open -> { meet(o, l); if (o.since == null) o.since = s.since; if (before is Line.State.Lost) { o.back = true; main.postDelayed({ o.back = false }, 1600) }; o.lost = null }
             is Line.State.Lost -> if (o.lost == null) o.lost = System.currentTimeMillis()
             is Line.State.Ended -> close(o)
             else -> {}
         }
         if (o in open) Keep.show(app, open.size)
+    }
+    private fun meet(o: Open, l: Line) {
+        if (l.others.isEmpty() || o.others.isNotEmpty() || notes.getBoolean("asked-${o.computer.id}", false)) return
+        notes.edit { putBoolean("asked-${o.computer.id}", true) }
+        for ((name, user, host, port, keys) in l.others) {
+            val to = try { Computer(host, port.toIntOrNull() ?: 0, user) } catch (e: IllegalArgumentException) { continue }
+            // What only means the computer itself leads nowhere from here, unless it is a test on this very device.
+            if (LOCAL.matches(host) && !LOCAL.matches(o.computer.to.host)) continue
+            fun same(x: Computer) = x.host.equals(host, true) && x.port == to.port
+            if (computers.any { same(it.to) && it.to.user == user } || same(o.computer.to) && user == o.computer.to.user || o.others.any { same(it.to.to) }) continue
+            o.others += Other(Saved(0, spoken(name), to, Saved.Color.entries[(computers.size + o.others.size) % Saved.Color.entries.size]), keys)
+        }
+    }
+    /** The computer of [o] lets this phone into [x], and only then [x] is saved. */
+    fun add(o: Open, x: Other) {
+        if (x.state == Other.State.BUSY || x.state == Other.State.IN) return
+        x.state = Other.State.BUSY; x.says = null; known.vouch(x.to.to, x.keys)
+        setup.through(o.computer, x.to) { no -> if (no != null) { x.state = Other.State.NO; x.says = no } else save(x.to) { x.saved = it; x.state = Other.State.IN } }
+    }
+    /** The computer that can most likely help with [c]: the last one that was used. */
+    fun helper(c: Saved): Saved? = computers.filter { it.id != c.id && it.used > 0 }.maxByOrNull { it.used }
+    /** Saves a computer that was found with a code, or takes the one that is there already. */
+    internal fun keep(to: Computer, name: String, then: (Saved) -> Unit) {
+        val old = computers.find { it.to == to }
+        if (old != null) then(old) else save(Saved(0, spoken(name), to, Saved.Color.entries[computers.size % Saved.Color.entries.size]), then)
     }
     fun close(o: Open) {
         if (o.closed) return
@@ -191,6 +235,8 @@ class Desk(private val app: Application) {
     companion object {
         private val serial = java.util.concurrent.atomic.AtomicInteger()
         private val SILENT = setOf(Line.Why.TIME, Line.Why.NO_NETWORK, Line.Why.OTHER)
+        internal const val NAME = "terminal@phone"
+        private val LOCAL = Regex("localhost.*|127\\..*|::1", RegexOption.IGNORE_CASE)
         private val SHORT = setOf("vps", "nas", "pc", "tv", "db", "dns", "vpn", "ai", "vm")
         /** Which key the app uses. Only tests change it. */
         @Volatile internal var KEY = "phone"

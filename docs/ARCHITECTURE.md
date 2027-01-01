@@ -33,6 +33,8 @@ The layers for Android work together in step 1 of the [roadmap](ROADMAP.md). Eve
 | `app/.../ui` | Drawing, typing and touch |
 | `app/.../Desk.kt`, `Pages.kt` | What is open and saved, and which screen shows it |
 | `app/.../Keep.kt`, `Approve.kt` | The service for open sessions, and the question for the fingerprint |
+| `app/.../Setup.kt`, `ssh/Order.kt` | Letting a phone in: with a password once, through another server, or with a code |
+| `server/gc-terminal` | Shows a code on a server and lets one phone in. One file of Python without other parts |
 | `ci/proof.sh` | Runs everything on a device against a throwaway server |
 
 ## How bytes travel
@@ -71,6 +73,6 @@ Application ID `com.goreecloud.terminal`, planned and not registered. Previews a
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-27T15:18:24+00:00 |
+| Last edited | 2026-12-28T02:14:35+00:00 |

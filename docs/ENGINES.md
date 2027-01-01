@@ -9,6 +9,8 @@ These parts by others do the work that GoreeCloud should not invent itself. The 
 | OpenSSL, only libcrypto | 3.5.10 LTS, December 1, 2026 | Ciphers for OpenSSH | Apache-2.0 | Newest release of the line with long support |
 | JetBrains Mono | 2.304 | Font of the terminal | OFL-1.1 | Newest release |
 | SnakeYAML Engine | 3.2, October 3, 2026 | Reads YAML files to find mistakes. It never makes objects from them | Apache-2.0 | Newest release |
+| ZXing core | 3.5.4 | Finds the words in a code that the camera sees | Apache-2.0 | One release behind. 3.6.0 came out on December 19, 2026 and waits until it has proven itself |
+| CameraX | 1.7.0 | Shows the camera while a code is scanned | Apache-2.0 | Newest release |
 | Zig | 0.17.1 | Builds libghostty-vt. Not in the app | MIT | Required by libghostty-vt |
 
 ## How the source was checked
@@ -43,6 +45,7 @@ Checked on December 26, 2026.
 - **OpenSSH 10.6p2:** no open problem found. Its last serious fix concerned servers on musl without PAM. The app has no server.
 - **OpenSSL 3.5.10:** three problems of low severity were published on December 22, 2026, and no newer release was found. CVE-2026-95690 is in DTLS and CVE-2026-120664 is in RFC 3779. Neither is used by OpenSSH. CVE-2026-121481 needs a very large text for `EVP_EncodeBlock`. Update when 3.5.11 appears.
 - **libghostty-vt 1.1.0:** no published problem found.
+- **ZXing core 3.5.4 and CameraX 1.7.0:** none in the OSV database. The words of a code are checked before anything is done with them.
 - **SnakeYAML Engine 3.2:** none in the OSV database. The app limits the size, the number of levels and the repeats of a file before reading it.
 
 ## Updating
@@ -67,6 +70,6 @@ Codi cannot call C yet. So a thin layer in C connects the engine, Codi and Andro
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof in progress |
-| Internal document revision | rev.2 |
+| Internal document revision | rev.3 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T23:45:00+00:00 |
+| Last edited | 2026-12-28T02:14:35+00:00 |

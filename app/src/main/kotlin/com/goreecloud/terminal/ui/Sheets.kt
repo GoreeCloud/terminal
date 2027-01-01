@@ -37,7 +37,7 @@ import com.goreecloud.terminal.ssh.Line
 
 /** A question that stands over a session that is just starting. Only its answers lead on. */
 @Composable
-private fun Question(under: String, title: String, ground: Color, inner: @Composable () -> Unit) = Box(Modifier.fillMaxSize().background(Ink.ground)) {
+internal fun Question(under: String, title: String, ground: Color, inner: @Composable () -> Unit) = Box(Modifier.fillMaxSize().background(Ink.ground)) {
     Words(under, Modifier.safeDrawingPadding().padding(16.dp, 16.dp), 13.sp, Color(0xFF4F525A), mono = true)
     Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(10.dp).clip(RoundedCornerShape(36.dp)).background(ground).semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(24.dp, 26.dp, 24.dp, 14.dp), Arrangement.spacedBy(16.dp)) { inner() }
 }
