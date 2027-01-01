@@ -8,6 +8,7 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - `gc-terminal add` always counts its 5 minutes in the time zone of the computer, like the SSH server does.
 - 0.1.0-dev.3: OpenSSH 10.7p2 takes the place of 10.6p2. It repairs many faults. The gravest one in the client could not be reached in this app.
 - The engine can give the whole text of a session at once, up to 256 KB, without changing the view or the clipboard. No button uses it yet: copying waits for its drawing.
+- Test only: the setup test waits for the button "Open" before it taps. On a slow emulator it tapped "Open Home Server" instead, and then waited for the wrong computer.
 
 ## December 29, 2026
 - Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification confirmed the name changed, but the failure screenshot showed that the server already knew the phone. The password and trusted-server setup test had run before the first-start test and vouched for the same disposable SSH endpoint. Run the first-start test first, assert both starts are untrusted, and wait for its saved host to be forgotten before the setup test. The exact host-key comparison remains required. All tests passed on GitHub afterwards.
