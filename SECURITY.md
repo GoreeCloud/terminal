@@ -3,7 +3,7 @@
 > The app is not finished. The rules marked in [what is tested](#what-is-tested) hold in the engine proof. The rest is planned.
 
 ## Rules
-1. An unknown host fingerprint asks, unless a code from the server itself, or a server that already let this phone in, has told it. A changed one stops the connection.
+1. An unknown host fingerprint asks, unless a code from the server itself, or a server that already let this phone in, has told it. A changed one stops the connection, and a code does not change that.
 2. Private keys are made in protected storage and are never exported. An imported key is kept encrypted, and the app says that it is weaker.
 3. Forwarding the key agent is off, and is allowed for one computer at a time.
 4. Text from a server is untrusted. It cannot read the clipboard, open a link, start a download or send input without permission.
@@ -51,6 +51,6 @@ Tell [GoreeCloud Support](https://github.com/GoreeCloud/support/security/advisor
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.6 |
+| Internal document revision | rev.7 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-28T02:14:35+00:00 |
+| Last edited | 2027-01-01T20:20:00+00:00 |

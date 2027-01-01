@@ -231,6 +231,8 @@ def main():
     # A window that is closed, or a line that breaks, ends it like Ctrl+C. The key that works once must not stay behind.
     def end(*_): raise KeyboardInterrupt
     for s in (signal.SIGHUP, signal.SIGTERM): signal.signal(s, end)
+    # The SSH server reads the end of the 5 minutes in the time zone of the computer, whatever zone this window has.
+    os.environ.pop("TZ", None); time.tzset()
     try: sys.exit(add(o) if o.what == "add" else accept(o.room))
     except KeyboardInterrupt:
         try: print("\nEnded. Nothing was changed.", flush=True)

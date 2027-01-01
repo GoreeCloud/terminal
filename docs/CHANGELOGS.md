@@ -2,8 +2,13 @@
 
 No version is released. Previews for my own phone start with 0.1.0-dev.1.
 
+## January 1, 2027
+- 0.1.0-dev.3: a code no longer takes the place of a key that the phone already knows for a computer. A changed computer stops there too, and a person compares it on its own screen.
+- 0.1.0-dev.3: two computers can be added at the same time. They go one after the other, and each question waits for its own answer. Before, the second question took the place of the first, which then hung for three minutes.
+- `gc-terminal add` always counts its 5 minutes in the time zone of the computer, like the SSH server does.
+
 ## December 29, 2026
-- Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification confirmed the name changed, but the failure screenshot showed that the server already knew the phone. The password and trusted-server setup test had run before the first-start test and vouched for the same disposable SSH endpoint. Run the first-start test first, assert both starts are untrusted, and wait for its saved host to be forgotten before the setup test. The exact host-key comparison remains required. Hosted verification is still needed.
+- Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification confirmed the name changed, but the failure screenshot showed that the server already knew the phone. The password and trusted-server setup test had run before the first-start test and vouched for the same disposable SSH endpoint. Run the first-start test first, assert both starts are untrusted, and wait for its saved host to be forgotten before the setup test. The exact host-key comparison remains required. All tests passed on GitHub afterwards.
 
 ## December 27, 2026
 - Linked all approved screens into one app, 0.1.0-dev.1: first start, adding and importing computers, sessions, files and the editor.
@@ -34,6 +39,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.10 |
+| Internal document revision | rev.11 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-29T12:02:00+00:00 |
+| Last edited | 2027-01-01T20:20:00+00:00 |

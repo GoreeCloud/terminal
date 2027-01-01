@@ -65,6 +65,9 @@ class SetupTest {
             // It forgets the phone, and takes no passwords. Home Server helps again.
             run("grep -v ecdsa ~/.ssh/authorized_keys > k; cat k > ~/.ssh/authorized_keys; rm k; echo gone", "gone"); main { val o = desk.open.last(); desk.close(o); nav.to(desk.connect(o.computer)) }
             Finger.waits("Cloud Server takes no passwords", 60); Finger.picture("app-no-passwords"); Finger.press("Ask Home Server"); Finger.waits("Home Server asks", 60); Finger.press("Stop"); Finger.waits("Nothing was changed"); Finger.press("Ask Home Server"); Finger.waits("Home Server asks", 60); Finger.write("passphrase", "open sesame"); Finger.press("Go on"); open("cloud")
+            // Two are added at once. Each question gets its own answer, and none takes the place of the other.
+            val both = java.util.concurrent.ConcurrentHashMap<Int, String>(); main { val home = desk.computers.first { it.to.user == "tester" }; val cloud = desk.computers.first { it.to.user == "cloud" }; for (i in 1..2) desk.setup.through(home, cloud) { both[i] = it ?: "in" } }
+            for (i in 1..2) { Finger.waits("Home Server asks", 60); Thread.sleep(3000); Finger.write("passphrase", "open sesame"); Finger.press("Go on"); until("$i of two is in: $both", 60) { both.size == i } }; assertEquals(listOf("in", "in"), both.values.toList())
             // With a code. It works once, needs a yes on the computer, and leaves nothing behind.
             main { desk.close(desk.open.last()); nav.to(desk.open.first { it.computer.to.user == "tester" }) }
             type("clear; gc-terminal add --text --address $host --port $port --name Code-Server"); var text = ""
@@ -74,6 +77,9 @@ class SetupTest {
             type("y"); until("it is in, or $no", 60) { came != null || no != null }; assertEquals("Home Server", came?.name)
             run("clear; grep -c nistp256 ~/.ssh/authorized_keys; grep -c once ~/.ssh/authorized_keys | sed s/0/none/", "none"); assertTrue(screen().any { it.trim() == "1" })
             var again: String? = null; main { desk.setup.pair(Code.read(text)!!, {}) { _, n -> again = n } }; until("the same code does not work again", 60) { again != null }; assertTrue(again, "used up" in again!!)
+            // A code does not take the place of a key that this phone knows already. The known one stays.
+            val place = code.places.first(); val before = HostKey("ssh-ed25519", ByteArray(51)); desk.known.accept(place, before); var stopped: String? = null
+            try { main { desk.setup.pair(Code.read(text)!!, {}) { c, n -> stopped = n ?: "in as ${c?.name}" } }; until("a changed computer stops", 60) { stopped != null }; assertTrue(stopped, "another key" in stopped!!); assertEquals(before.code, desk.known.find(place)?.code) } finally { desk.known.forget(place) }
         } catch (e: AssertionError) { Finger.picture("setup-broken"); throw e }
         finally { main { desk.closeAll(); nav.home(); desk.computers.toList().forEach(desk::forget) }; Thread.sleep(500); a.finish(); tool.waitForIdleSync() }
     }
