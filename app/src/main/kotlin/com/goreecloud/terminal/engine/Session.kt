@@ -93,14 +93,49 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
      * The alternate screen and closed sessions are refused. This does not touch the clipboard.
      */
     internal fun snapshot(limit: Int = 262_144): String? = lock.withLock {
-        require(limit in 1..262_144)
-        check(h != 0L) { "the session is closed" }
-        Native.snapshot(h, limit)?.toString(Charsets.UTF_8)
+        require(limit in 1..CLIP)
+        text(Part.ALL, limit)
     }
 
+    /** What can be taken out of a session: everything that it still has, what is on the screen, or what a person has picked. */
+    enum class Part { ALL, SEEN, PICKED }
+    /** True while a program fills the whole screen, such as an editor or tmux. What was there before is out of reach then. */
+    val filled: Boolean get() = lock.withLock { h != 0L && Native.other(h) }
+    /** [part] as plain text, with lines as the program wrote them. Null if it is more than [limit] bytes, or if nothing is picked. Never only a piece. */
+    fun text(part: Part, limit: Int = MOST): String? = lock.withLock {
+        check(h != 0L) { "the session is closed" }
+        Native.text(h, part.ordinal, 0, 0, limit, LongArray(1))?.toString(Charsets.UTF_8)
+    }
+    /** The newest command that has ended, with what it printed. Null if the shell does not say where its commands begin. */
+    fun last(): Pair<String, String>? = lock.withLock {
+        if (h == 0L || Native.other(h)) return null
+        val i = (blocks.size() - 1 downTo 0).firstOrNull { blocks.result(it).isNotEmpty() } ?: return null
+        val from = blocks.firstRow(i); val to = maxOf(from, blocks.endRow(i) - 1)
+        Native.text(h, 3, from.toInt(), to.toInt(), MOST, LongArray(1))?.toString(Charsets.UTF_8)?.let { blocks.command(i) to it }
+    }
+
+    /** Picks the word at a column and a line of the screen. False if there is none. */
+    fun pick(x: Int, y: Int): Boolean = lock.withLock { h != 0L && Native.pick(h, x, y) }.also { onChange() }
+    fun pickAll(): Boolean = lock.withLock { h != 0L && Native.pickAll(h) }.also { onChange() }
+    /** Moves the [later] or the earlier end of what is picked to a place on the screen. They may pass each other. */
+    fun pickMove(later: Boolean, x: Int, y: Int) { lock.withLock { if (h != 0L) Native.pickMove(h, later, x, y) }; onChange() }
+    fun unpick() { lock.withLock { if (h != 0L) Native.unpick(h) }; onChange() }
+
+    /** A place where the words were found: the [at]th of [of], counted from the first. [row] counts from 1, out of [rows]. [command] printed it, if that is known. */
+    class Hit(val at: Int, val of: Int, val row: Int, val rows: Int, val command: String?)
+    /** Looks for [words] in everything that the session still has. Small and large letters are the same. Null ends it. */
+    fun find(words: String?) { lock.withLock { if (h != 0L) Native.find(h, words?.takeIf { it.isNotEmpty() }?.toByteArray()) }; onChange() }
+    /** Goes to an older place, or to a [newer] one, and shows it. The first step leads to the newest. Null if there is none. It reads everything, so it is not for the main thread. */
+    fun step(newer: Boolean): Hit? = lock.withLock {
+        val n = LongArray(4)
+        if (h == 0L || !Native.step(h, newer, n)) null
+        else Hit(n[0].toInt(), n[1].toInt(), n[2].toInt() + 1, n[3].toInt(), if (Native.other(h)) null else (blocks.size() - 1 downTo 0).firstOrNull { blocks.firstRow(it) <= n[2] }?.let { blocks.command(it) }?.takeIf { it.isNotBlank() })
+    }.also { onChange() }
+
     /** Brings [frame] up to date. False if nothing changed. */
-    fun draw(frame: Frame, marks: MutableList<Mark>? = null): Boolean = lock.withLock {
+    fun draw(frame: Frame, marks: MutableList<Mark>? = null, looks: Looks? = null): Boolean = lock.withLock {
         if (h == 0L) return false
+        if (looks != null) { looks.any = Native.picked(h, looks.picked); looks.hits = Native.found(h, looks.found) }
         // A view that is new here, or that showed another session, has none of the lines yet.
         val r = frame.take(h, all = frame !== shown); shown = frame
         if (marks != null) {
@@ -127,10 +162,26 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
         lock.withLock { if (h != 0L) { Native.close(h); h = 0 }; blocks.close() }
     }
 
-    private companion object {
+    companion object {
+        /** As much as the clipboard of Android takes without trouble. */
+        const val CLIP = 262_144
+        // More than a session can keep, see scrollbackBytes.
+        private const val MOST = 64 * 1024 * 1024
+        /** The last whole lines of [text] that fit into [limit] bytes. */
+        fun end(text: String, limit: Int = CLIP): String {
+            val b = text.toByteArray(); if (b.size <= limit) return text
+            var from = b.size - limit
+            // Right after the end of a line, or if there is only one long line, at the next whole letter.
+            val line = (from - 1 until b.size - 1).firstOrNull { b[it] == '\n'.code.toByte() }
+            if (line != null) from = line + 1 else while (from < b.size && b[from].toInt() and 0xC0 == 0x80) from++
+            return String(b, from, b.size - from)
+        }
         // Leaving the other screen also puts the cursor where it was last remembered, so it is remembered first.
-        const val RESET = "\u0018\u001b7\u001b[?1049l\u001b7\u001b[r\u001b8\u001b[?1l\u001b>\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?1004l\u001b[?2004l\u001b[<9u\u001b[?7h\u001b[?25h\u001b[0m\r\n"
+        private const val RESET = "\u0018\u001b7\u001b[?1049l\u001b7\u001b[r\u001b8\u001b[?1l\u001b>\u001b[?1000l\u001b[?1002l\u001b[?1003l\u001b[?1006l\u001b[?1004l\u001b[?2004l\u001b[<9u\u001b[?7h\u001b[?25h\u001b[0m\r\n"
     }
+
+    /** What is picked and what was found, in columns and rows that count from the first line that is kept. engine.c describes the numbers. */
+    class Looks { internal val picked = IntArray(5); internal val found = IntArray(5 * 400); var any = false; internal set; var hits = 0; internal set }
 
     /** A finished command on the screen: the lines it covers and what stands beside it. */
     class Mark(val row: Int, val end: Int, val result: String, val failed: Boolean)

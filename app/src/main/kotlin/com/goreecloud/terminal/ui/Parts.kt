@@ -101,8 +101,8 @@ internal object Lines {
     val p = remember(path) { PathParser().parsePathString(path).toPath() }
     Canvas(Modifier.size(size)) { scale(this.size.width / 24, Offset.Zero) { drawPath(p, color, style = Stroke(if (path == Lines.MORE) 3.4f else width, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
 }
-@Composable internal fun Round(sign: String, says: String, ground: Color = Ink.raised, size: Dp = 48.dp, press: () -> Unit) =
-    Box(Modifier.size(size).clip(CircleShape).background(ground).clickable(role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) { Sign(sign) }
+@Composable internal fun Round(sign: String, says: String, ground: Color = Ink.raised, size: Dp = 48.dp, ink: Color = Ink.text, press: () -> Unit) =
+    Box(Modifier.size(size).clip(CircleShape).background(ground).clickable(role = Role.Button, onClick = press).semantics { contentDescription = says }, Alignment.Center) { Sign(sign, ink) }
 
 @Composable internal fun Push(text: String, modifier: Modifier = Modifier, ground: Color = Ink.button, ink: Color = Ink.text, high: Dp = 54.dp, press: () -> Unit) =
     Box(modifier.heightIn(min = high).clip(RoundedCornerShape(high / 2)).background(ground).clickable(role = Role.Button, onClick = press).padding(horizontal = 20.dp, vertical = 8.dp), Alignment.Center) { Words(text, color = ink, weight = FontWeight.SemiBold, high = 1.3f, align = TextAlign.Center) }

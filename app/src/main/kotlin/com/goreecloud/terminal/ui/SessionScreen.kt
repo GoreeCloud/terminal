@@ -38,21 +38,26 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.goreecloud.terminal.engine.Keys
 import com.goreecloud.terminal.engine.Session
 
-/** The approved drawing "Session" (docs/design/session.png). While the line is gone, [below] takes the place of the keys. */
+/**
+ * The approved drawing "Session" (docs/design/session.png). While the line is gone, [below] takes the place of the keys. So it is while text is
+ * picked or found, and then [head] takes the place of the name. [note] stands above the keys, and [over] lies over everything but the name.
+ */
 @Composable
-fun SessionScreen(name: String, state: String, session: Session?, menu: () -> Unit = {}, options: () -> Unit = {}, trouble: Boolean = false, below: (@Composable () -> Unit)? = null, onView: (TerminalView) -> Unit = {}) {
+fun SessionScreen(name: String, state: String, session: Session?, menu: () -> Unit = {}, options: () -> Unit = {}, trouble: Boolean = false, below: (@Composable () -> Unit)? = null, head: (@Composable () -> Unit)? = null, note: (@Composable () -> Unit)? = null, over: (@Composable () -> Unit)? = null, onView: (TerminalView) -> Unit = {}) {
     val context = LocalContext.current
     var ctrl by remember { mutableStateOf(false) }
     val view = remember { TerminalView(context).also { v -> v.onCtrl = { ctrl = it }; onView(v) } }
     Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding()) {
-        Row(Modifier.padding(12.dp, 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        if (head != null) head() else Row(Modifier.padding(12.dp, 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Round(Lines.MENU, "Open sessions and computers", press = menu)
             Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Ink.raised).padding(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
                 Words(name, size = 15.sp, weight = FontWeight.SemiBold, high = 1.25f); Words(state, size = 12.sp, color = if (trouble) Ink.gold else Ink.quiet, high = 1.3f)
             }
-            Round(Lines.MORE, "Session options", press = options)
+            Round(Lines.MORE, "Session options", if (over != null) Ink.amber else Ink.raised, ink = if (over != null) Ink.onAmber else Ink.text, press = options)
         }
+        Box(Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize()) {
         AndroidView({ view }, Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp).clipToBounds(), update = { if (it.session !== session) it.session = session })
+        if (note != null) note()
         if (below != null) below() else Row(Modifier.padding(12.dp, 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink.raised).padding(6.dp)) {
             Key("esc", "Escape") { view.press(Keys.ESCAPE) }
             Key("ctrl", "Control", held = ctrl) { view.ctrl = !view.ctrl }
@@ -62,6 +67,7 @@ fun SessionScreen(name: String, state: String, session: Session?, menu: () -> Un
             Key("↓", "Down") { view.press(Keys.DOWN) }
             Key("⌨", "Show keyboard") { view.requestFocus(); view.keyboard() }
         }
+        }; if (over != null) over() }
     }
 }
 

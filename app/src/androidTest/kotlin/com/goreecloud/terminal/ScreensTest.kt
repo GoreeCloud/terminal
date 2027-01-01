@@ -59,6 +59,21 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.runtime.LaunchedEffect
+import com.goreecloud.terminal.engine.Frame
+import com.goreecloud.terminal.engine.Session
+import org.junit.Assert.assertNull
+import com.goreecloud.terminal.ui.Amount
+import com.goreecloud.terminal.ui.Copied
+import com.goreecloud.terminal.ui.Deal
+import com.goreecloud.terminal.ui.FindBar
+import com.goreecloud.terminal.ui.FindField
+import com.goreecloud.terminal.ui.HIDDEN
+import com.goreecloud.terminal.ui.PickBar
+import com.goreecloud.terminal.ui.SessionMenu
+import com.goreecloud.terminal.ui.SessionScreen
+import com.goreecloud.terminal.ui.TerminalView
+import com.goreecloud.terminal.ui.TooMuch
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Collections
@@ -107,6 +122,35 @@ class ScreensTest {
     @Test fun sidebar() = page("sidebar", "Terminal", work = { press("Working for", "home"); press("Nothing running", "cloud"); press("laptop.example", "laptop"); press("New session", "new"); press("Settings", "settings") }) {
         Sidebar(listOf(Entry(home, "Working for 2 h 14 min", true, press = act("home")), Entry(cloud, "Nothing running", false, press = act("cloud"))), listOf(Entry(home, "home.example", false, press = act("home2")), Entry(cloud, "cloud.example", false, press = act("cloud2")), Entry(laptop, "laptop.example", false, press = act("laptop"))), act("close"), act("new"), act("settings"))
     }
+    private val SAMPLE = "NAMES         STATUS\\ndrive         Up 6 days (healthy)\\nsearch        Up 6 days (healthy)\\noverview      Up 2 days (healthy)\\n\\nFilesystem   Size  Used  Use%%\\n/dev/vda1    160G   71G   47%%\\n/srv/data    900G  412G   46%%\\n"
+    private fun sample() = shell("printf '$SAMPLE'; sleep 60").also { s -> until("the sample") { s.lines().any { "/srv/data" in it } } }
+    private fun deal() = Deal(act("all"), act("seen"), act("last"), act("pick"), act("find"), act("about"), act("end"), act("leave"))
+    @Test fun copy() = sample().use { s -> page("copy", "What do you need?", work = {
+        for ((t, e) in listOf("Copy all text" to "all", "Copy what you see" to "seen", "Copy the last command" to "last", "Pick text by hand" to "pick", "Find in this session" to "find", "About Home Server" to "about", "End this session" to "end")) press(t, e)
+        assertTrue(Finger.says("1,284 lines of this session, 96 KB"))
+    }) { SessionScreen("Home Server", "Connected, 2 h 14 min", s, over = { SessionMenu("Home Server", Amount(1284, 98_400), false, Amount(18, 600), "df -h", deal()) }) } }
+    @Test fun copyWhileAProgramFillsTheScreen() = page("copy-filled", "What do you need?", work = { assertFalse(Finger.says("Copy all text")); press("Copy what you see", "seen") }) { SessionScreen("Home Server", "Connected, 2 h 14 min", null, over = { SessionMenu("Home Server", null, true, Amount(18, 600), null, deal()) }) }
+    @Test fun copied() = sample().use { s -> page("copied", "1,284 lines are copied", work = { press("Clear it", "clear") }) { SessionScreen("Home Server", "Connected, 2 h 14 min", s, note = { Copied("1,284 lines are copied", HIDDEN, clear = act("clear")) }) } }
+    @Test fun tooMuch() = page("too-much", "This is too much", work = { press("Save all of it", "save"); press("Copy the end of it", "end"); press("Copy what you see", "seen"); press("Not now", "leave") }) { SessionScreen("Home Server", "Connected, 2 h 14 min", null, over = { TooMuch(Amount(48_210, 3_250_000), Amount(3_120, 262_144), Amount(18, 600), true, act("save"), act("end"), act("seen"), act("leave")) }) }
+    @Test fun tooMuchInLargeLetters() = page("too-much-large", "This is too much", large = true) { SessionScreen("Home Server", "Connected, 2 h 14 min", null, over = { TooMuch(Amount(48_210, 3_250_000), Amount(3_120, 262_144), Amount(18, 600), true, {}, {}, {}, {}) }) }
+    @Test fun pick() = sample().use { s -> var v: TerminalView? = null; var n = 0; page("pick", "3 lines are picked", work = {
+        // A finger on the later handle, one line down and back to where it was.
+        fun touch(what: Int, x: Float, y: Float, began: Long) = tool.runOnMainSync { val e = android.view.MotionEvent.obtain(began, android.os.SystemClock.uptimeMillis(), what, x, y, 0); v!!.onTouchEvent(e); e.recycle() }
+        val looks = Session.Looks(); s.draw(Frame(), null, looks); val w = v!!; val cell = w.place(looks.picked[2], looks.picked[3]); val t = android.os.SystemClock.uptimeMillis()
+        touch(android.view.MotionEvent.ACTION_DOWN, cell.x, cell.y, t); touch(android.view.MotionEvent.ACTION_MOVE, cell.x, cell.y + cell.high, t); touch(android.view.MotionEvent.ACTION_UP, cell.x, cell.y + cell.high, t)
+        until("4 lines, there are $n") { n == 4 }; assertTrue(s.text(Session.Part.PICKED)!!.startsWith("drive") && "overview" in s.text(Session.Part.PICKED)!!)
+        press("Copy", "copy"); press("All", "all"); press("Find", "find"); press("Stop picking", "leave")
+        tool.runOnMainSync { w.stopPicking() }; assertNull(s.text(Session.Part.PICKED))
+    }) {
+        var lines by remember { mutableStateOf(3) }
+        SessionScreen("Home Server", "Connected, 2 h 14 min", s, below = { PickBar(lines, act("copy"), act("all"), act("find"), act("leave")) }) { v = it; it.onPick = { k -> n = k; lines = k }; it.postDelayed({ it.pickCell(0, 1); s.pickMove(true, 7, 3) }, 200) }
+    } }
+    @Test fun find() = shell("printf 'drive   ready on port 8080\\ndrive   timeout after 30 s, trying again\\nsearch  index ready\\nsearch  timeout after 10 s, trying again\\nsearch  connected\\n'; sleep 60").use { s -> until("the sample") { s.lines().any { it == "search  connected" } }; page("find", "2 of 14", work = {
+        press("The one before", "older"); press("The next one", "newer"); press("Stop finding", "leave"); Finger.write("Find in this session", "drive"); until("what was typed") { "typed drive" in did }
+    }) {
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(150); s.find("timeout"); s.step(newer = false); s.step(newer = false) }
+        SessionScreen("Home Server", "Connected, 2 h 14 min", s, below = { FindBar("In docker compose logs", "Line 212 of 1,284", true, act("older"), act("newer")) }, head = { FindField("timeout", "2 of 14", act("leave"), act("go")) { did += "typed $it" } })
+    } }
     @Test fun start() = page("start", "Which computer first?", work = { press("Add a computer", "add"); press("Bring them", "bring") }) { StartScreen(null, act("add"), act("bring")) }
     @Test fun add() = page("add", "New computer", work = {
         press("Scan its code", "scan"); press("Bring them", "bring"); did.clear()
