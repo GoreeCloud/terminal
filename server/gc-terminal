@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""gc-terminal add: let a phone with GoreeCloud Terminal into this computer, by showing it a code.
+
+The code holds the address of this computer, how to recognize it, and a key that works once, for five minutes, and only
+to hand over the phone's own key. Nothing is let in before someone says yes here. It needs Python 3.8 and OpenSSH, no
+administrator rights, and no open port of its own. It changes one file, ~/.ssh/authorized_keys.
+"""
+import argparse, base64, fcntl, getpass, hashlib, os, re, select, shutil, signal, socket, subprocess, sys, tempfile, time
+
+SSH = os.path.expanduser("~/.ssh"); KEYS = os.path.join(SSH, "authorized_keys"); MARK = "gc-terminal-once"; LIVES = 300
+PHONE = re.compile(r"(ecdsa-sha2-nistp256|ssh-ed25519) [A-Za-z0-9+/]{40,400}={0,2}")
+
+
+# The code. Bytes, the lowest level of repair, as small as it can be. ISO/IEC 18004.
+def code(data):
+    each = [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22]; many = [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6]
+    def room(v):
+        r = (16 * v + 128) * v + 64
+        if v > 1: n = v // 7 + 2; r -= (25 * n - 10) * n - 55 + (36 if v > 6 else 0)
+        return r
+    v = next((v for v in range(1, 16) if len(data) + (3 if v > 9 else 2) <= room(v) // 8 - each[v] * many[v]), None)
+    if v is None: raise ValueError("too long for a code")
+    size = 17 + 4 * v; space = room(v) // 8 - each[v] * many[v]
+    bits = "0100" + format(len(data), "016b" if v > 9 else "08b") + "".join(format(b, "08b") for b in data); bits += "0" * min(4, space * 8 - len(bits)); bits += "0" * (-len(bits) % 8)
+    words = [int(bits[i:i + 8], 2) for i in range(0, len(bits), 8)]; words += [(236, 17)[i % 2] for i in range(space - len(words))]
+    def times(a, b):
+        r = 0
+        for i in range(7, -1, -1): r = (r << 1) ^ ((r >> 7) * 0x11D) ^ ((b >> i & 1) * a)
+        return r
+    divisor = [0] * (each[v] - 1) + [1]; root = 1
+    for _ in range(each[v]):
+        for j in range(each[v]): divisor[j] = times(divisor[j], root) ^ (divisor[j + 1] if j + 1 < each[v] else 0)
+        root = times(root, 2)
+    def rest(block):
+        r = [0] * each[v]
+        for b in block:
+            f = b ^ r.pop(0); r.append(0); r = [x ^ times(d, f) for x, d in zip(r, divisor)]
+        return r
+    total = room(v) // 8; short = many[v] - total % many[v]; part = total // many[v] - each[v]; blocks = []; at = 0
+    for i in range(many[v]): n = part + (i >= short); blocks.append(words[at:at + n]); at += n
+    ends = [rest(b) for b in blocks]; flow = [b[i] for i in range(part + 1) for b in blocks if i < len(b)] + [e[i] for i in range(each[v]) for e in ends]
+    m = [[None] * size for _ in range(size)]
+    def eye(x, y):
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                if 0 <= x + dx < size and 0 <= y + dy < size: m[y + dy][x + dx] = max(abs(dx), abs(dy)) not in (2, 4)
+    for i in range(size): m[6][i] = m[i][6] = i % 2 == 0
+    for x, y in ((3, 3), (size - 4, 3), (3, size - 4)): eye(x, y)
+    if v > 1:
+        n = v // 7 + 2; step = (v * 8 + n * 3 + 5) // (n * 4 - 4) * 2; places = [6] + [size - 7 - i * step for i in range(n - 2, -1, -1)]
+        for x in places:
+            for y in places:
+                if (x, y) in ((6, 6), (6, size - 7), (size - 7, 6)): continue
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3): m[y + dy][x + dx] = max(abs(dx), abs(dy)) != 1
+    def told(mask):
+        d = 1 << 3 | mask; r = d
+        for _ in range(10): r = (r << 1) ^ ((r >> 9) * 0x537)
+        b = (d << 10 | r) ^ 0x5412; bit = lambda i: b >> i & 1 != 0
+        for i in range(6): m[i][8] = bit(i)
+        m[7][8] = bit(6); m[8][8] = bit(7); m[8][7] = bit(8)
+        for i in range(9, 15): m[8][14 - i] = bit(i)
+        for i in range(8): m[8][size - 1 - i] = bit(i)
+        for i in range(8, 15): m[size - 15 + i][8] = bit(i)
+        m[size - 8][8] = True
+    told(0)
+    if v > 6:
+        r = v
+        for _ in range(12): r = (r << 1) ^ ((r >> 11) * 0x1F25)
+        b = v << 12 | r
+        for i in range(18): a, c = size - 11 + i % 3, i // 3; m[c][a] = m[a][c] = b >> i & 1 != 0
+    free = [[c is None for c in row] for row in m]; stream = "".join(format(b, "08b") for b in flow); i = 0
+    for right in range(size - 1, 0, -2):
+        if right <= 6: right -= 1
+        for k in range(size):
+            up = (right + 1) & 2 == 0; y = size - 1 - k if up else k
+            for x in (right, right - 1):
+                if free[y][x]: m[y][x] = i < len(stream) and stream[i] == "1"; i += 1
+    rules = [lambda x, y: (x + y) % 2, lambda x, y: y % 2, lambda x, y: x % 3, lambda x, y: (x + y) % 3, lambda x, y: (x // 3 + y // 2) % 2, lambda x, y: x * y % 2 + x * y % 3, lambda x, y: (x * y % 2 + x * y % 3) % 2, lambda x, y: ((x + y) % 2 + x * y % 3) % 2]
+    def turn(rule):
+        for y in range(size):
+            for x in range(size):
+                if free[y][x] and rule(x, y) == 0: m[y][x] = not m[y][x]
+    def ugly():
+        s = 0
+        for rows in (m, list(zip(*m))):
+            for row in rows:
+                t = "".join("1" if c else "0" for c in row); s += sum(len(g) - 2 for g in re.findall(r"0{5,}|1{5,}", t)); s += 40 * sum(t.startswith(p, i) for p in ("10111010000", "00001011101") for i in range(size - 10))
+        s += 3 * sum(m[y][x] == m[y][x + 1] == m[y + 1][x] == m[y + 1][x + 1] for y in range(size - 1) for x in range(size - 1))
+        return s + 10 * int(abs(sum(map(sum, m)) * 20 / size ** 2 - 10))
+    scores = []
+    for n, r in enumerate(rules): turn(r); told(n); scores.append((ugly(), n)); turn(r)
+    best = min(scores)[1]; turn(rules[best]); told(best)
+    return m
+
+
+def shown(m):
+    """Two rows in one line of text. Dark on light, also in a dark window, with the quiet edge that a camera needs."""
+    q = 2; n = len(m); at = lambda x, y: 0 <= x < n and 0 <= y < n and m[y][x]; out = []
+    for y in range(-q, n + q, 2): out.append("\033[48;5;231;38;5;16m" + "".join(" ▀▄█"[at(x, y) + 2 * at(x, y + 1)] for x in range(-q, n + q)) + "\033[0m")
+    return "\n".join(out)
+
+
+def change(edit):
+    """Changes authorized_keys under a lock, and in one step, so that it is never half written."""
+    os.makedirs(SSH, 0o700, exist_ok=True); real = os.path.realpath(KEYS)
+    with open(os.path.join(SSH, ".gc-terminal.lock"), "w") as lock:
+        os.chmod(lock.name, 0o600); fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(real, encoding="utf-8", errors="surrogateescape") as f: old = f.read(); mode = os.fstat(f.fileno()).st_mode & 0o777
+        except FileNotFoundError: old, mode = "", 0o600
+        new = edit(old if not old or old.endswith("\n") else old + "\n")
+        if new == old: return
+        fd, name = tempfile.mkstemp(dir=os.path.dirname(real), prefix=".authorized_keys.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f: f.write(new); f.flush(); os.fchmod(f.fileno(), mode & 0o755); os.fsync(f.fileno())
+            os.replace(name, real)
+        except BaseException: os.unlink(name); raise
+
+
+def without(text, word): return "".join(l for l in text.splitlines(True) if not l.rstrip().endswith(" " + word))
+
+
+def recognized():
+    for kind in ("ed25519", "ecdsa", "rsa"):
+        try:
+            with open("/etc/ssh/ssh_host_%s_key.pub" % kind) as f: w = f.read().split(); return w[0], base64.b64encode(hashlib.sha256(base64.b64decode(w[1])).digest()).decode().rstrip("=")
+        except (OSError, IndexError, ValueError): continue
+    sys.exit("The key of this computer is not in /etc/ssh, so a phone could not recognize it. Is an SSH server installed?")
+
+
+def addresses():
+    """Where a phone can find this computer. First the address that was used to come here, then the private ones."""
+    found = []; here = os.environ.get("SSH_CONNECTION", "").split()
+    if len(here) == 4: found.append(here[2])
+    try:
+        for l in subprocess.run(["ip", "-o", "addr", "show", "scope", "global"], capture_output=True, text=True, timeout=5).stdout.splitlines():
+            w = l.split()
+            if "deprecated" in w or "temporary" in w or re.match(r"(docker|br-|veth|virbr|podman|cni|lxc)", w[1]): continue
+            if w[2] == "inet": found.append(w[3].split("/")[0])
+    except (OSError, subprocess.SubprocessError, IndexError): pass
+    if not found:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.connect(("192.0.2.1", 9)); found.append(s.getsockname()[0])
+        except OSError: pass
+    first = found[:1] if len(here) == 4 else []
+    def order(a): return 0 if re.match(r"100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.", a) else 1 if re.match(r"(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.", a) else 2
+    return list(dict.fromkeys(first + sorted(found, key=order)))[:4]
+
+
+def clean(name, much=40): return re.sub(r"[^A-Za-z0-9 ._()'-]", "", name).strip()[:much] or "a phone"
+
+
+def add(o):
+    kind, print_ = recognized(); where = o.address or addresses()
+    if not where: sys.exit("This computer has no address that a phone could use. Give one with --address.")
+    if any(re.search(r"[^A-Za-z0-9.:_%-]", a) for a in where): sys.exit("This is not an address.")
+    port = o.port or int((os.environ.get("SSH_CONNECTION", "").split() + ["22"] * 4)[3]); user = getpass.getuser(); name = clean(o.name or socket.gethostname().split(".")[0]); me = os.path.abspath(__file__)
+    if re.search(r"[^A-Za-z0-9/._-]", me): sys.exit("Put this program into a folder without blanks or special letters first.")
+    room = tempfile.mkdtemp(prefix="gc-terminal-"); word = MARK + "-" + os.urandom(6).hex()
+    try:
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", room + "/once"], check=True)
+        with open(room + "/once.pub") as f: pub = f.read().split()
+        with open(room + "/once") as f: raw = base64.b64decode("".join(l for l in f.read().split("\n") if l and "-----" not in l))
+        public = base64.b64decode(pub[1])[-32:]; seed = half(raw, public); os.unlink(room + "/once")
+        until = time.strftime("%Y%m%d%H%M%S", time.localtime(time.time() + LIVES))
+        rule = 'restrict,expiry-time="%s",command="%s accept %s" %s %s %s\n' % (until, me, room, pub[0], pub[1], word)
+        change(lambda t: re.sub(r"(?m)^restrict,expiry-time=.* " + MARK + r"-[0-9a-f]{12}\n", lambda m: "" if stale(m[0]) else m[0], t) + rule)
+        e = lambda b: base64.urlsafe_b64encode(b).decode().rstrip("=")
+        text = ";".join(["gct1", user, str(port), name, ",".join(where), kind, print_, e(public), e(seed)])
+        if o.text: print("CODE " + text, flush=True)
+        else:
+            try: wide = os.get_terminal_size()
+            except OSError: wide = None
+            picture = shown(code(text.encode())); lines = picture.count("\n") + 1
+            if wide and (wide.lines < lines + 3 or wide.columns < lines * 2): print("This window is too small for the code. It needs %d lines and %d columns. Make it larger, or the text smaller." % (lines + 3, lines * 2))
+            print("\n" + picture + "\n")
+        print("Open GoreeCloud Terminal on the phone, and scan this code.\nFor one phone, 5 minutes long. Ctrl+C ends it.", flush=True)
+        end = time.time() + LIVES; ask = room + "/ask"
+        while not os.path.exists(ask):
+            if time.time() > end: print("The 5 minutes are over, and no phone came."); return 1
+            time.sleep(0.2)
+        with open(ask) as f: line, phone = f.read().split("\n")[:2]
+        change(lambda t: without(t, word))  # used up
+        print("\n%s wants to come in, with the key\n  %s" % (phone, base64.b64encode(hashlib.sha256(base64.b64decode(line.split()[1])).digest()).decode().rstrip("=")), flush=True)
+        print("Let it in, as %s? [y/N] " % user, end="", flush=True)
+        ready = select.select([sys.stdin], [], [], 120)[0]; yes = bool(ready) and sys.stdin.readline().strip().lower() in ("y", "yes")
+        if yes: change(lambda t: t if line in [l.rsplit(" ", 1)[0] for l in t.splitlines()] else t + line + " " + re.sub(r"[^A-Za-z0-9.-]+", "-", "terminal@" + phone).replace("terminal-", "terminal@", 1) + "\n")
+        with open(room + "/said.new", "w") as f: f.write("in" if yes else "no")
+        os.rename(room + "/said.new", room + "/said"); print("%s can log in now." % phone if yes else "Nothing was changed."); time.sleep(1.5)
+        return 0 if yes else 1
+    finally: change(lambda t: without(t, word)); shutil.rmtree(room, ignore_errors=True)
+
+
+def half(raw, public):
+    """The secret half of the key that works once. In OpenSSH's format, it stands right before the second copy of the public one."""
+    i = raw.rindex(public) - 32; assert raw[i - 4:i] == b"\0\0\0\x40"
+    return raw[i:i + 32]
+
+
+def stale(rule):
+    m = re.search(r'expiry-time="(\d{14})"', rule)
+    return not m or m[1] < time.strftime("%Y%m%d%H%M%S")
+
+
+def accept(room):
+    """The only thing that the key from the code can do: hand over a key, and wait for the answer."""
+    if not re.fullmatch(r"[A-Za-z0-9/._-]+/gc-terminal-[A-Za-z0-9_]+", room) or os.stat(room).st_uid != os.getuid(): return 1
+    if not select.select([sys.stdin], [], [], 20)[0]: return 1
+    line, _, phone = sys.stdin.readline(1000).strip().partition(";")
+    if not PHONE.fullmatch(line): print("bad"); return 1
+    base64.b64decode(line.split()[1], validate=True)
+    try: fd = os.open(room + "/ask.new", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)  # only the first phone counts
+    except FileExistsError: print("used"); return 1
+    with os.fdopen(fd, "w") as f: f.write(line + "\n" + clean(phone) + "\n")
+    os.rename(room + "/ask.new", room + "/ask"); print("asked", flush=True); end = time.time() + 130
+    while time.time() < end:
+        try:
+            with open(room + "/said") as f: print(f.read(), flush=True); return 0
+        except FileNotFoundError:
+            if not os.path.isdir(room): break
+            time.sleep(0.2)
+    print("no"); return 1
+
+
+def main():
+    p = argparse.ArgumentParser(prog="gc-terminal", description="Lets a phone with GoreeCloud Terminal into this computer."); s = p.add_subparsers(dest="what", required=True)
+    a = s.add_parser("add", help="show a code for a phone to scan"); a.add_argument("--address", action="append", help="where the phone finds this computer; can be given more than once"); a.add_argument("--port", type=int); a.add_argument("--name", help="how the phone calls this computer"); a.add_argument("--text", action="store_true", help="show the code as text")
+    c = s.add_parser("accept"); c.add_argument("room"); o = p.parse_args()
+    # A window that is closed, or a line that breaks, ends it like Ctrl+C. The key that works once must not stay behind.
+    def end(*_): raise KeyboardInterrupt
+    for s in (signal.SIGHUP, signal.SIGTERM): signal.signal(s, end)
+    # The SSH server reads the end of the 5 minutes in the time zone of the computer, whatever zone this window has.
+    os.environ.pop("TZ", None); time.tzset()
+    try: sys.exit(add(o) if o.what == "add" else accept(o.room))
+    except KeyboardInterrupt:
+        try: print("\nEnded. Nothing was changed.", flush=True)
+        except OSError: pass
+        sys.exit(130)
+
+
+if __name__ == "__main__": main()

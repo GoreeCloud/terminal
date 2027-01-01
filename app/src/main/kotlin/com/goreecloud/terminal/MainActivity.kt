@@ -29,10 +29,16 @@ class MainActivity : ComponentActivity(), Asks {
     private val nav get() = (application as App).nav
     private val scope = MainScope()
     // Android answers only one question at a time, and drops a second one without a word.
-    private val questions = ArrayDeque<String>(); private var asking = false; private var then: (() -> Unit)? = null
-    private val permit = registerForActivityResult(ActivityResultContracts.RequestPermission()) { asking = false; if (NEAR !in questions) { desk.near.answered(); then?.invoke(); then = null }; next() }
-    private fun question(p: String) { if (p !in questions) questions += p; next() }
-    private fun next() { if (!asking) questions.removeFirstOrNull()?.let { asking = true; permit.launch(it) } }
+    private val questions = ArrayDeque<Pair<String, () -> Unit>>(); private var asking: Pair<String, () -> Unit>? = null
+    private val permit = registerForActivityResult(ActivityResultContracts.RequestPermission()) { val a = asking; asking = null; if (questions.none { it.first == NEAR }) desk.near.answered(); a?.second?.invoke(); next() }
+    private fun question(p: String, then: () -> Unit = {}) { questions += p to then; next() }
+    private fun next() { if (asking == null) questions.removeFirstOrNull()?.let { asking = it; permit.launch(it.first) } }
+    /** Asks for [p], and goes on with [then] only after a yes. After two times "no", Android does not ask any more. Then only its settings can change it. */
+    private fun need(p: String, then: () -> Unit) {
+        if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return then()
+        val before = shouldShowRequestPermissionRationale(p)
+        question(p) { if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) then() else if (!before && !shouldShowRequestPermissionRationale(p)) startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
+    }
     private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) desk.work { bring(uri) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,13 +62,8 @@ class MainActivity : ComponentActivity(), Asks {
 
     override fun notices() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; question(Manifest.permission.POST_NOTIFICATIONS) } }
     private val nearby: () -> Unit = { question(NEAR) }
-    override fun near(then: () -> Unit) {
-        if (desk.near.allowed) return then()
-        // After two times "no", Android does not ask any more. Then only its settings can change it.
-        val before = shouldShowRequestPermissionRationale(NEAR)
-        this.then = { if (desk.near.allowed) then() else if (!before && !shouldShowRequestPermissionRationale(NEAR)) startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
-        question(NEAR)
-    }
+    override fun near(then: () -> Unit) = if (desk.near.allowed) then() else need(NEAR, then)
+    override fun camera(then: () -> Unit) = need(Manifest.permission.CAMERA, then)
     private var asked: Boolean
         get() = getPreferences(MODE_PRIVATE).getBoolean("notices", false)
         set(v) { getPreferences(MODE_PRIVATE).edit { putBoolean("notices", v) } }
@@ -73,6 +74,8 @@ class MainActivity : ComponentActivity(), Asks {
         desk.bring(text) { r ->
             val left = if (r.without.isEmpty()) "" else " Without a user name or a clear address, and so left out: ${r.without.take(5).joinToString()}."
             nav.brought = if (r.added == 0) (if (r.there > 0) "Its computers are here already." else "There is no computer in this file that can be taken over.") + left else null
+            // Someone who was just adding a computer has them now.
+            if (r.added > 0) nav.home() else if (nav.pages.isNotEmpty()) android.widget.Toast.makeText(this, nav.brought, android.widget.Toast.LENGTH_LONG).show()
             if (r.added > 0 && left.isNotEmpty()) android.widget.Toast.makeText(this, left.trim(), android.widget.Toast.LENGTH_LONG).show()
         }
     }
