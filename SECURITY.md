@@ -13,7 +13,7 @@
 8. Every program in the package is built from pinned source. Nothing is downloaded and run.
 9. AI is off, sees only text that the person chose and checked, and can never run a command.
 10. Cryptography comes from OpenSSH and Android. This project never writes its own.
-11. A password for a server is used once, to put the key of the phone there. Terminal wipes it and saves it nowhere, and only types it after the server was recognized.
+11. A password for a server is used once, to put the key of the phone there. Terminal wipes it and saves it nowhere, and only types it after the server was recognized. The app stays out of the service of Android that fills in forms, so no password manager is offered what is typed here.
 12. A code from `gc-terminal add` holds a key that works once, for five minutes, and only to hand over a key. The server asks a person before it lets the phone in.
 
 ## Permissions

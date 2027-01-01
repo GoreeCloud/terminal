@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.goreecloud.terminal
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -14,17 +12,7 @@ import java.io.File
 /** Uses the screen the way a screen reader does: it finds things by their words and presses them. */
 object Finger {
     private val tool = InstrumentationRegistry.getInstrumentation(); private val context get() = tool.targetContext
-    // The password manager of a phone shows a small window of its own at a field for a password. It is not part of the app, so the app's window is taken instead.
-    private val filler by lazy {
-        tool.uiAutomation.run { serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS } }
-        ParcelFileDescriptor.AutoCloseInputStream(tool.uiAutomation.executeShellCommand("settings get secure autofill_service")).bufferedReader().readText().trim().substringBefore('/')
-    }
-    private fun root(): AccessibilityNodeInfo? {
-        val a = tool.uiAutomation.rootInActiveWindow
-        if (a == null || a.packageName == context.packageName || nodes(a).none { it.packageName == filler }) return a
-        return tool.uiAutomation.windows.firstNotNullOfOrNull { w -> w.root?.takeIf { it.packageName == context.packageName } } ?: a
-    }
-    fun nodes(n: AccessibilityNodeInfo? = root()): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { nodes(n.getChild(it)) }
+    fun nodes(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { nodes(n.getChild(it)) }
     fun words(n: AccessibilityNodeInfo): String = nodes(n).flatMap { listOfNotNull(it.text, it.contentDescription) }.joinToString(" ")
     fun says(text: String) = nodes().any { text in (it.text ?: "") || text in (it.contentDescription ?: "") }
     fun waits(text: String, seconds: Int = 30) = until("$text on the screen, there is: ${nodes().mapNotNull { it.text ?: it.contentDescription }.take(30)}", seconds) { says(text) }
@@ -38,7 +26,7 @@ object Finger {
     }
     fun press(text: String) { reach(text).performAction(AccessibilityNodeInfo.ACTION_CLICK); tool.waitForIdleSync(); Thread.sleep(300) }
     /** Everything that Android tells a screen reader, for a test that does not find its way. */
-    fun tree(n: AccessibilityNodeInfo? = root(), deep: Int = 0): String = if (n == null) "nothing" else "\n" + " ".repeat(deep) + "${n.className?.toString()?.substringAfterLast('.')} text=${n.text?.toString()?.take(40)} says=${n.contentDescription} hint=${n.hintText} state=${if (android.os.Build.VERSION.SDK_INT >= 30) n.stateDescription else ""} label=${n.labeledBy?.text} edit=${n.isEditable} focus=${n.isFocusable} reader=${n.isScreenReaderFocusable}" + (0 until n.childCount).joinToString("") { n.getChild(it)?.let { c -> tree(c, deep + 1) } ?: "" }
+    fun tree(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow, deep: Int = 0): String = if (n == null) "nothing" else "\n" + " ".repeat(deep) + "${n.className?.toString()?.substringAfterLast('.')} text=${n.text?.toString()?.take(40)} says=${n.contentDescription} hint=${n.hintText} state=${if (android.os.Build.VERSION.SDK_INT >= 30) n.stateDescription else ""} label=${n.labeledBy?.text} edit=${n.isEditable} focus=${n.isFocusable} reader=${n.isScreenReaderFocusable}" + (0 until n.childCount).joinToString("") { n.getChild(it)?.let { c -> tree(c, deep + 1) } ?: "" }
     /** Fills the field with this name. A person with a screen reader has to hear the name at the field itself. Compose puts it into a node right inside the field, and that is where a reader takes it from. */
     fun write(field: String, text: String) {
         fun f() = nodes().firstOrNull { it.isEditable && nodes(it).any { c -> field in (c.contentDescription ?: "") } }

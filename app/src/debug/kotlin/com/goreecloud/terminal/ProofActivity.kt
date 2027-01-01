@@ -17,7 +17,7 @@ import com.goreecloud.terminal.ui.TerminalView
 class ProofActivity : ComponentActivity() {
     lateinit var view: TerminalView
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); keepOutOfForms()
         val s = show; val p = page; if (s == null && p == null) return finish()
         // The session is always dark, so the clock and the signs beside it are always light.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))

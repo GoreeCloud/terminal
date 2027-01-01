@@ -10,7 +10,7 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - The engine can give the whole text of a session at once, up to 256 KB, without changing the view or the clipboard. No button uses it yet: copying waits for its drawing.
 - Test only: the setup test waits for the button "Open" before it taps. On a slow emulator it tapped "Open Home Server" instead, and then waited for the wrong computer.
 - 0.1.0-dev.3: on a small screen with the keyboard open, the picture on the password screen makes room, so that both buttons can be seen.
-- Test only: the password manager of a phone is no longer mistaken for the app. It offers its help in a small window at a field for a password.
+- 0.1.0-dev.3: nothing that is typed in the app is offered to the password manager of the phone. Before, Bitwarden asked whether it may keep a password that Terminal promises to forget. Found on a real phone, because an emulator has no password manager.
 
 ## December 29, 2026
 - Android test follow-up: the first-start emulator test left the address-derived name in the expanded form. The test now brings the name field into view and requires the exact edited value before connecting, including a separate screen callback check. Host key and authentication checks are unchanged. Hosted verification confirmed the name changed, but the failure screenshot showed that the server already knew the phone. The password and trusted-server setup test had run before the first-start test and vouched for the same disposable SSH endpoint. Run the first-start test first, assert both starts are untrusted, and wait for its saved host to be forgotten before the setup test. The exact host-key comparison remains required. All tests passed on GitHub afterwards.
