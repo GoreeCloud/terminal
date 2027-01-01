@@ -20,7 +20,8 @@ if [ "$phone" = yes ] && [ "$emulator" = 1 ]; then echo "this is an emulator, no
 if [ "$phone" = no ] && [ "$emulator" != 1 ]; then echo "this is a real phone: use --phone" >&2; exit 1; fi
 had=$(adb shell pm list packages --user 0 "$id" | tr -d '\r')
 [ -z "$had" ] || { echo "the test app is there already; another test may be running" >&2; exit 1; }
-port=$((20000 + RANDOM % 20000))
+# Below 32768, where Linux takes the ports of outgoing connections from, and not one that something listens on.
+for _ in $(seq 20); do port=$((20000 + RANDOM % 12000)); (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null || break; done
 since=$(adb shell date "'+%m-%d %H:%M:%S.000'" | tr -d "\r") # the log of the phone is not emptied, because others may need it
 finish() {
   [ -n "${MINUTES_OFF:-}" ] && adb shell dumpsys battery reset || true
