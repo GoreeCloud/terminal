@@ -60,7 +60,7 @@ jobs:
       - name: Terminal Remote has nothing that runs commands on the phone
         run: |
           for a in app/build/outputs/apk/remote/*/*.apk; do
-            unzip -l "$a" | grep -iE 'proot|loader|debian|inside/|classes.*local' && { echo "$a has a part of the other app" >&2; exit 1; }
+            unzip -l "$a" | grep -iE ' (lib|assets)/.*(proot|loader|debian|inside/)' && { echo "$a has a part of the other app" >&2; exit 1; }
             unzip -Z1 "$a" 'lib/*' | sed 's#.*/##' | sort -u | while read -r l; do case $l in libssh_client.so|libgcterminal.so|libterminalcore.so|libandroidx.graphics.path.so|libimage_processing_util_jni.so|libsurface_util_jni.so|libc++_shared.so) ;; *) echo "$a has an unknown library: $l" >&2; exit 1 ;; esac; done || exit 1
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

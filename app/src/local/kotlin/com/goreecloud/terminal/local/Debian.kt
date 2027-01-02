@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.os.storage.StorageManager
 import android.system.ErrnoException
 import android.system.Os
 import androidx.compose.runtime.getValue
@@ -42,8 +43,9 @@ class Debian(private val context: Context) {
         state = try {
             fresh { count -> XZInputStream(Counted(context.assets.open("debian.tar.xz"), context.assets.openFd("debian.tar.xz").use { it.length }, count)) }
             begin(); State.Ready
-        } catch (e: IOException) { State.Failed(if (context.filesDir.usableSpace < 400_000_000) "There is not enough room on the phone." else "It could not be unpacked.") } catch (e: ErrnoException) { State.Failed("It could not be unpacked.") }
+        } catch (e: IOException) { State.Failed(if (room() < 400_000_000) "There is not enough room on the phone." else "It could not be unpacked.") } catch (e: ErrnoException) { State.Failed("It could not be unpacked.") }
     }
+    private fun room(): Long = try { context.getSystemService(StorageManager::class.java).run { getAllocatableBytes(getUuidForPath(context.filesDir)) } } catch (e: IOException) { 0 }
     // First beside its place, and then there at once. So a half of it is never taken for the whole.
     private fun fresh(open: ((Int) -> Unit) -> InputStream) {
         val part = File(context.filesDir, "debian.part"); val old = File(context.filesDir, "debian.old")

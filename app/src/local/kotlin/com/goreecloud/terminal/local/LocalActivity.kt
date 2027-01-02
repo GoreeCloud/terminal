@@ -11,6 +11,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.edit
 import com.goreecloud.terminal.ClipActivity
 
 /** The one window of GoreeCloud Terminal. */
@@ -36,6 +37,6 @@ class LocalActivity : ClipActivity("Terminal") {
     /** The sign that says how many sessions are open. It is asked for once, after the first tab is there. */
     private fun notices() {
         val p = getPreferences(MODE_PRIVATE)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !p.getBoolean("notices", false)) { p.edit().putBoolean("notices", true).apply(); question(Manifest.permission.POST_NOTIFICATIONS) }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !p.getBoolean("notices", false)) { p.edit { putBoolean("notices", true) }; question(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }
