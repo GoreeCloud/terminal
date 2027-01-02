@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The approved icon, Ready for input. A launcher shows the middle 72 units, so the drawing is scaled to them. -->
+<!-- The approved icon of Terminal Remote, Prompt with a signal. A launcher shows the middle 72 units, so the drawing is scaled to them. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <group android:scaleX="0.6667" android:scaleY="0.6667" android:translateX="18" android:translateY="18">
-        <path android:pathData="M25,30 L50,54 L25,78" android:strokeColor="#FFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:fillColor="#FFFFFF" android:pathData="M70,23 H83 A6,6 0 0 1 89,29 V79 A6,6 0 0 1 83,85 H70 A6,6 0 0 1 64,79 V29 A6,6 0 0 1 70,23 Z" />
+        <path android:pathData="M20,47 L39,66 L20,85" android:strokeColor="#FFFFFF" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:fillColor="#FFFFFF" android:pathData="M66,49 H72 A5,5 0 0 1 77,54 V84 A5,5 0 0 1 72,89 H66 A5,5 0 0 1 61,84 V54 A5,5 0 0 1 66,49 Z" />
+        <path android:pathData="M57,35.5 A14,14 0 0 1 81,35.5 M48,27.5 A26,26 0 0 1 90,27.5" android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" />
     </group>
 </vector>
