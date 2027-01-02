@@ -52,7 +52,7 @@ fun Sidebar(open: List<Entry>, computers: List<Entry>, close: (() -> Unit)?, new
     ) {
         Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Box(Modifier.size(40.dp)) { Drawing(108f, 108f, null) { box(0f, 0f, 108f, 108f, 26f, Ink.button); stroke("M25 30 50 54 25 78", Ink.white, 14f); box(64f, 23f, 25f, 62f, 6f, Ink.amber) } }
-            Title("Terminal", size = 22.sp)
+            Title("Terminal Remote", size = 22.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) { if (open.isNotEmpty()) Part("Open now", open); if (computers.isNotEmpty()) Part("Computers", computers) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Main("New session", Modifier.weight(1f), 52.dp, new); if (settings != null) Round(Lines.SETTINGS, "Settings", Ink.off, 52.dp, press = settings) }

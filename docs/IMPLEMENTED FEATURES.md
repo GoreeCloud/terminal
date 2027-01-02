@@ -1,5 +1,7 @@
 # Implemented features
 
+There are two separate apps. All of this belongs to **Terminal Remote**, the app for other computers. Nothing of **Terminal**, the command line on the phone itself, is built yet.
+
 There is a first preview for my own phone, and no release. It covers most of step 2 of the [roadmap](ROADMAP.md).
 
 ## The app
@@ -77,6 +79,6 @@ The icon in four versions and ten drawings were approved on December 26, 2026, a
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.8 |
+| Internal document revision | rev.9 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-02T00:10:00+00:00 |
+| Last edited | 2027-01-02T01:25:00+00:00 |

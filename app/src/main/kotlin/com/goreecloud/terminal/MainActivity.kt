@@ -87,11 +87,11 @@ class MainActivity : ComponentActivity(), Asks {
     }
     override fun save(name: String, text: String, then: (Boolean) -> Unit) { nav.keeping = text to then; place.launch(name) }
     override fun clip(text: String): Boolean = try {
-        val c = ClipData.newPlainText("Terminal", text)
+        val c = ClipData.newPlainText("Terminal Remote", text)
         if (Build.VERSION.SDK_INT >= 33) c.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         getSystemService(ClipboardManager::class.java).setPrimaryClip(c); true
     } catch (e: RuntimeException) { false } // more than Android moves from one app to another at once
     override fun unclip() = getSystemService(ClipboardManager::class.java).clearPrimaryClip()
-    override fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Terminal", text))
+    override fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Terminal Remote", text))
     private companion object { const val NEAR = "android.permission.ACCESS_LOCAL_NETWORK" }
 }

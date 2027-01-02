@@ -105,7 +105,7 @@ fun PasswordOnce(name: String, user: String, says: String?, busy: Boolean, go: (
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Title("Your password, just this once", size = 26.sp); Words("It lets this phone’s key into $name. From then on, your fingerprint is enough.", color = Ink.soft) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Secret("Password of $user on $name", says != null, busy, word, { word = it }, ::use)
-        Words(says ?: "Terminal forgets it right away.", size = 14.sp, color = if (says != null) Ink.red else Ink.green, high = 1.4f)
+        Words(says ?: "Terminal Remote forgets it right away.", size = 14.sp, color = if (says != null) Ink.red else Ink.green, high = 1.4f)
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Main(if (busy) "One moment…" else "Let this phone in", Modifier.fillMaxWidth(), 56.dp, ::use); Plain("Another way", Modifier.fillMaxWidth(), press = other) }
 }
@@ -116,7 +116,7 @@ fun AskSheet(who: String, text: String, again: Boolean, say: (CharArray?) -> Uni
     var word by remember(text, again) { mutableStateOf("") }
     fun use() { val w = word.toCharArray(); word = ""; say(w) }
     Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(10.dp).clip(RoundedCornerShape(36.dp)).background(Ink.raised).verticalScroll(rememberScrollState()).padding(24.dp, 26.dp, 24.dp, 14.dp), Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Title(if (again) "$who asks again" else "$who asks", size = 26.sp); Words("It needs this to go on. Terminal passes it on and forgets it.", color = Ink.soft) }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Title(if (again) "$who asks again" else "$who asks", size = 26.sp); Words("It needs this to go on. Terminal Remote passes it on and forgets it.", color = Ink.soft) }
         Secret(text.trimEnd(':', ' '), again, false, word, { word = it }, ::use)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Main("Go on", Modifier.fillMaxWidth(), 56.dp, ::use); Plain("Stop", Modifier.fillMaxWidth()) { say(null) } }
     }

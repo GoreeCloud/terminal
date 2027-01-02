@@ -58,7 +58,7 @@ class KeyAgent(private val key: DeviceKey, private val path: File, private val a
 
     internal fun answer(m: ByteArray): ByteArray = try {
         when (m[0].toInt()) {
-            LIST -> DeviceKey.wire { byte(KEYS); int(1); part(key.blob); text("GoreeCloud Terminal") }
+            LIST -> DeviceKey.wire { byte(KEYS); int(1); part(key.blob); text("GoreeCloud Terminal Remote") }
             SIGN -> {
                 val d = DataInputStream(m.inputStream(1, m.size - 1))
                 fun part(): ByteArray { val n = d.readInt(); require(n in 0..d.available()); return ByteArray(n).also(d::readFully) }
