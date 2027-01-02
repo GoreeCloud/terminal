@@ -33,7 +33,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.Executors
 
-class App : Application() { val desk by lazy { Desk(this) }; val nav = Nav() }
+class App : Application(), Holds { val desk by lazy { Desk(this) }; val nav = Nav(); override val sessions get() = desk.open.size; override fun closeAll() = desk.closeAll() }
 
 /** Everything that is open, and the computers that are saved. It lives as long as the app does, with or without a screen. Its lists belong to the main thread. */
 class Desk(private val app: Application) {

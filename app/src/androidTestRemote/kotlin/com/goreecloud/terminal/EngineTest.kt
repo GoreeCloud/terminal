@@ -19,15 +19,6 @@ import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
-fun report(line: String) { android.util.Log.i("GCPROOF", line) }
-fun until(what: String, seconds: Int = 20, check: () -> Boolean) {
-    val end = System.nanoTime() + seconds * 1_000_000_000L
-    while (!check()) { if (System.nanoTime() > end) fail("waited $seconds s for: $what"); Thread.sleep(20) }
-}
-fun Session.lines(f: Frame = Frame()): List<String> { draw(f); return (0 until f.rows).map(f::text) }
-val ENV = mapOf("TERM" to "xterm-256color", "PATH" to "/system/bin", "HOME" to "/", "PS1" to "$ ")
-fun shell(vararg script: String, cols: Int = 60, rows: Int = 20) = Session(Program.start(if (script.isEmpty()) listOf("/system/bin/sh") else listOf("/system/bin/sh", "-c", script[0]), ENV, cols, rows), cols, rows)
-
 @RunWith(AndroidJUnit4::class)
 class EngineTest {
     // The frame only brings what changed, so one frame is kept for each session here.

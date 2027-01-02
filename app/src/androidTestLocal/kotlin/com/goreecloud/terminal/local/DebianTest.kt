@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+package com.goreecloud.terminal.local
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.goreecloud.terminal.lines
+import com.goreecloud.terminal.report
+import com.goreecloud.terminal.until
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+
+/** A real Debian inside the app, on this device. It is unpacked once, and the tests go on with it in the order of their names. */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class DebianTest {
+    private val tool = InstrumentationRegistry.getInstrumentation(); private val app get() = tool.targetContext.applicationContext as LocalApp; private val d get() = app.tabs.debian
+    private fun run(who: Debian.Who, script: String): Pair<Int, String> { val o = ArrayList<String>(); val r = d.quietly(who, script) { o += it }; return r to o.joinToString("\n") }
+    private fun me(script: String) = run(Debian.Who.ME, script); private fun root(script: String) = run(Debian.Who.ROOT, script)
+    private fun <T> main(what: () -> T): T { var r: T? = null; tool.runOnMainSync { r = what() }; @Suppress("UNCHECKED_CAST") return r as T }
+
+    @Before fun begin() {
+        if (d.state is Debian.State.Ready) return
+        val t = System.nanoTime(); main { app.tabs.start() }; until("Debian is ready, it is ${d.state}", 240) { d.state is Debian.State.Ready || d.state is Debian.State.Failed }
+        assertTrue("${(d.state as? Debian.State.Failed)?.why}", d.state is Debian.State.Ready); report("unpacked after ${(System.nanoTime() - t) / 1_000_000} ms"); until("the first tab") { app.tabs.open.size == 1 }; main { app.tabs.closeAll() }
+    }
+    @Test fun a_isDebian() { assertEquals(0 to "root\n0\nDebian GNU/Linux 13 (trixie)\n/root", root("whoami; id -u; . /etc/os-release; echo \$PRETTY_NAME; pwd")); assertEquals(0 to "me\n1000\n/home/me", me("whoami; id -u; pwd")) }
+    @Test fun b_bringsItsTools() { val r = me("for t in git python3 ssh nano curl tar jq tmux less unzip file; do command -v \$t > /dev/null || echo \$t is missing; done; python3 -c 'print(sum(range(10)))'; git --version | cut -c1-11"); assertEquals(0 to "45\ngit version", r) }
+    @Test fun c_runsWhatAPersonWrites() { assertEquals(0 to "it runs as me", me("printf '#!/bin/bash\\necho it runs as \$(whoami)\\n' > ~/s.sh && chmod +x ~/s.sh && ~/s.sh")); assertTrue("the home folder is the app's own", File(d.home, "s.sh").exists()); assertEquals(0 to "1+2", me("cat <(echo 1) <(echo 2) | paste -sd+")) }
+    @Test fun d_keepsPeopleApart() { root("echo secret > /etc/only-root; chmod 600 /etc/only-root"); assertEquals("secret", root("cat /etc/only-root").second); assertEquals(0, root("apt-get check > /dev/null 2>&1").first) }
+    @Test fun e_staysInsideTheApp() {
+        val others = root("ls /data/data /data/user /sdcard /storage 2>&1 | grep -vc 'cannot access'").second; assertEquals("no way to other apps", "0", others)
+        // Root is only root in here. Android still sees the app.
+        val kernel = root("cat /proc/self/status | grep ^Uid").second; assertTrue("root inside is not root outside: $kernel", kernel.split(Regex("\\s+"))[1] == android.os.Process.myUid().toString() || kernel.split(Regex("\\s+"))[1] == "0")
+        assertFalse(root("echo x > /sys/power/state").first == 0); assertFalse(root("setprop debug.gc x").first == 0)
+    }
+    @Test fun f_getsPackagesFromDebian() {
+        val (r, o) = root("/usr/bin/apt-get -q update && /usr/bin/apt-get -qq -y install hello && hello"); assertEquals(o, 0, r); assertTrue(o, "Hello, world!" in o); assertTrue("hello" in d.installed())
+        assertEquals("a package that is not signed does not come in", false, root("echo 'deb [signed-by=/etc/hostname] https://deb.debian.org/debian trixie main' > /etc/apt/sources.list.d/bad.list; /usr/bin/apt-get -q update 2>&1 | grep -qi 'not signed\\|NO_PUBKEY\\|no valid\\|unsupported\\|signed-by'; r=\$?; : > /etc/apt/sources.list.d/bad.list; exit \$r").first != 0)
+    }
+    @Test fun g_goesBackToACopy() {
+        root("echo before > /etc/state"); me("echo mine > ~/keep.txt"); val t = System.nanoTime(); assertTrue(d.keep()); report("copied after ${(System.nanoTime() - t) / 1_000_000} ms, ${File(app.filesDir, "kept/debian.tar.gz").length() / 1_000_000} MB")
+        root("echo after > /etc/state; /usr/bin/apt-get -qq -y remove hello"); me("echo newer > ~/keep.txt")
+        assertTrue(d.back()); assertEquals("before", root("cat /etc/state").second); assertEquals("the home folder stays", "newer", me("cat ~/keep.txt").second); assertEquals(0, root("hello > /dev/null").first); assertEquals(0 to "ok", root("dpkg --audit; git --version > /dev/null && echo ok"))
+    }
+    @Test fun h_tabsSayWhereTheyAre() {
+        val tabs = app.tabs; val t = main { tabs.new() }!!
+        until("a prompt") { t.session.lines().any { it.startsWith("❯") } }; t.session.type("mkdir -p ~/notes && cd ~/notes\n"); until("the folder, it is ${t.folder}") { t.folder == "~/notes" }
+        t.session.type("false\n"); until("results: ${t.session.results()}") { t.session.results().any { it.first == "false" && "1" in it.second } }; assertTrue("${t.session.results()}", t.session.results().first().second.startsWith("Done"))
+        t.session.type("sudo apt install nothing-here\n"); until("it asks") { tabs.ask != null }; assertEquals("apt install nothing-here", tabs.ask!!.trim()); assertEquals("nothing opens by itself", 1, tabs.open.size); main { tabs.ask = null }
+        val r = main { tabs.new(Debian.Who.ROOT, "whoami") }!!; until("root answers") { r.session.lines().any { it.trim() == "root" } }; r.session.type("exit\n"); until("the tab closes") { r !in tabs.open }; main { tabs.closeAll() }
+    }
+    @Test fun i_reachesAServer() {
+        // The server is one more program inside, so nothing leaves the device.
+        val (r, o) = root("/usr/bin/apt-get -qq -y install openssh-server > /dev/null 2>&1; mkdir -p /run/sshd /home/me/.ssh && ssh-keygen -q -t ed25519 -N '' -f /home/me/.ssh/id_ed25519 <<< y > /dev/null; cp /home/me/.ssh/id_ed25519.pub /root/keys && printf 'Host home\\n  HostName 127.0.0.1\\n  Port 20222\\n  User root\\n  StrictHostKeyChecking accept-new\\n' > /home/me/.ssh/config; ls /usr/sbin/sshd"); assertEquals(o, 0, r)
+        val tabs = app.tabs; val s = main { tabs.new(Debian.Who.ROOT, "/usr/sbin/sshd -D -e -p 20222 -o ListenAddress=127.0.0.1 -o StrictModes=no -o AuthorizedKeysFile=/root/keys -o PermitRootLogin=yes -o UsePAM=no") }!!
+        until("the server listens: ${s.session.lines()}", 30) { s.session.lines().any { "listening" in it } }
+        val t = main { tabs.new(type = "ssh home") }!!; main { tabs.near = null }
+        until("the tab is on the server: ${t.session.lines()}", 60) { t.server == "home" }; assertTrue(t.session.lines().any { "Now you are on home" in it })
+        t.session.type("exit\n"); until("back on the phone", 30) { t.server == null }; main { tabs.closeAll() }
+    }
+}

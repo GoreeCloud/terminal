@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- GoreeCloud Terminal, the command line on the phone itself. It asks for nothing that lets it reach other apps or the system. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 17 blocks servers in the same network without it. It is asked for when ssh is used for the first time. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <application
+        android:name=".local.LocalApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/App"
+        android:usesCleartextTraffic="false">
+        <!-- The only way in. It takes no orders from other apps. -->
+        <activity
+            android:name=".local.LocalActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

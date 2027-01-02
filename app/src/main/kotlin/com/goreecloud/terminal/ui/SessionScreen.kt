@@ -2,6 +2,7 @@
 package com.goreecloud.terminal.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,19 +41,19 @@ import com.goreecloud.terminal.engine.Session
 
 /**
  * The approved drawing "Session" (docs/design/session.png). While the line is gone, [below] takes the place of the keys. So it is while text is
- * picked or found, and then [head] takes the place of the name. [note] stands above the keys, and [over] lies over everything but the name.
+ * picked or found, and then [head] takes the place of the name. [chip] stands before the name and [ring] around it, to show where the commands go. [note] stands above the keys, and [over] lies over everything but the name.
  */
 @Composable
-fun SessionScreen(name: String, state: String, session: Session?, menu: () -> Unit = {}, options: () -> Unit = {}, trouble: Boolean = false, below: (@Composable () -> Unit)? = null, head: (@Composable () -> Unit)? = null, note: (@Composable () -> Unit)? = null, over: (@Composable () -> Unit)? = null, onView: (TerminalView) -> Unit = {}) {
+fun SessionScreen(name: String, state: String, session: Session?, menu: () -> Unit = {}, options: () -> Unit = {}, trouble: Boolean = false, below: (@Composable () -> Unit)? = null, head: (@Composable () -> Unit)? = null, note: (@Composable () -> Unit)? = null, over: (@Composable () -> Unit)? = null, chip: (@Composable () -> Unit)? = null, ring: Color = Color.Transparent, menuSays: String = "Open sessions and computers", onView: (TerminalView) -> Unit = {}) {
     val context = LocalContext.current
     var ctrl by remember { mutableStateOf(false) }
     val view = remember { TerminalView(context).also { v -> v.onCtrl = { ctrl = it }; onView(v) } }
     Column(Modifier.fillMaxSize().background(Ink.ground).safeDrawingPadding()) {
         if (head != null) head() else Row(Modifier.padding(12.dp, 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Round(Lines.MENU, "Open sessions and computers", press = menu)
-            Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Ink.raised).padding(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+            Round(Lines.MENU, menuSays, press = menu)
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Ink.raised).border(2.dp, ring, RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { if (chip != null) chip(); Column {
                 Words(name, size = 15.sp, weight = FontWeight.SemiBold, high = 1.25f); Words(state, size = 12.sp, color = if (trouble) Ink.gold else Ink.quiet, high = 1.3f)
-            }
+            } }
             Round(Lines.MORE, "Session options", if (over != null) Ink.amber else Ink.raised, ink = if (over != null) Ink.onAmber else Ink.text, press = options)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize()) {

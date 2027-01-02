@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.goreecloud.terminal.data.Saved
 
+internal fun Saved.Color.ink() = when (this) { Saved.Color.GREEN -> Ink.green; Saved.Color.RED -> Ink.red; Saved.Color.BLUE -> Ink.blue; Saved.Color.YELLOW -> Color(0xFFF2DC8C); Saved.Color.VIOLET -> Color(0xFFD8C2F3); Saved.Color.GREY -> Color(0xFFC9CED9) }
+
 /** One line of the sidebar: an open session or a computer. [says] stands below the name. A tap goes there at once, and holding it shows its settings. */
 class Entry(val computer: Saved, val says: String, val here: Boolean = false, val hold: (() -> Unit)? = null, val press: () -> Unit)
 

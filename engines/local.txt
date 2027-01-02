@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every outside part that only GoreeCloud Terminal has, the app for the phone itself. Terminal Remote has none of them. See docs/ENGINES.md.
+
+# PRoot shows programs a root and a folder tree of their own. Android still sees an ordinary app. From the branch that Termux keeps for Android.
+PROOT_COMMIT=38186ea7fbdd3b2dafdac8c60d441b4933694109
+PROOT_SHA256=732fca1d50e79f6f5d3a9d9a480c05024b0399356ee1d6fb4b2b90fc551f6988
+TALLOC=2.6.0
+TALLOC_SHA256=26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d
+
+# The Debian that comes with the app, as it was on this day. The app itself then gets updates from Debian.
+DEBIAN_SUITE=trixie
+DEBIAN_DAY=20270101T000000Z
+DEBIAN_TOOLS=bash-completion,ca-certificates,curl,file,git,htop,jq,less,nano,openssh-client,procps,python3,tmux,unzip,xz-utils,zip

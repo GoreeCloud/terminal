@@ -1,0 +1,20 @@
+# GoreeCloud Terminal. The app writes this file again at each start. Your own settings belong into ~/.bashrc.
+case $- in *i*) ;; *) return ;; esac
+# Where a command begins and ends. The app shows the result beside it, and can copy it with its answer.
+__gc_before() {
+  local r=$?
+  [ -n "${__gc_ran:-}" ] && printf '\033]133;D;%s\007' "$r"
+  __gc_ran=
+  [ -n "${GC_TAB:-}" ] && printf '%s' "$PWD" 2>/dev/null > "/run/terminal/$GC_TAB.dir"
+  return "$r"
+}
+PROMPT_COMMAND=__gc_before
+if [ "$(id -u)" = 0 ]; then __gc_sign='\[\e[38;2;255;180;171m\]#'; else __gc_sign='\[\e[38;2;255;180;84m\]❯'; fi
+PS1='\[\e]133;A\a\]'$__gc_sign'\[\e[0m\] \[\e[1m\e]133;B\a\]'
+PS2='  '
+PS0='\e[0m\e]133;C\a${__gc_none:$((__gc_ran=1,0)):0}'
+unset __gc_sign
+HISTCONTROL=ignoreboth; HISTSIZE=5000; HISTFILESIZE=20000; shopt -s histappend checkwinsize
+alias ls='ls --color=auto' grep='grep --color=auto'
+export LS_COLORS='di=38;2;255;198;125:ln=38;2;185;205;245:ex=38;2;169;221;185' LESS='-R' EDITOR="${EDITOR:-nano}"
+[ -r /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion

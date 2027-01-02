@@ -1,0 +1,4 @@
+#!/bin/sh
+# GoreeCloud Terminal: ssh runs this on the phone once it is on a server.
+printf '%s' "$1" > "/run/terminal/$GC_TAB.on"
+printf '\033[38;2;169;221;185mNow you are on %s\033[0m\r\n' "$1"

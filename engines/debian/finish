@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# The last touches to the Debian that comes with GoreeCloud Terminal. $1 is its folder. What the app itself brings along comes later, from the app.
+set -eu; r=$1
+chroot "$r" useradd --uid 1000 --user-group --create-home --shell /bin/bash me
+# The person is the only one here, and becomes root through the app and not with a password.
+printf 'terminal\n' > "$r/etc/hostname"; printf '127.0.0.1 localhost terminal\n::1 localhost\n' > "$r/etc/hosts"
+# From now on updates come from Debian's own servers, not from the day of the picture.
+rm -f "$r/etc/apt/sources.list" "$r"/etc/apt/sources.list.d/* "$r/etc/apt/apt.conf.d/99mmdebstrap"
+cat > "$r/etc/apt/sources.list.d/debian.sources" <<S
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+S
+# apt can't change to a user of its own here, because there is only one real user, the app. It keeps no second copy of what it has installed.
+cat > "$r/etc/apt/apt.conf.d/50terminal" <<S
+APT::Sandbox::User "root";
+APT::Install-Recommends "false";
+APT::Keep-Downloaded-Packages "false";
+Dpkg::Options { "--force-confdef"; "--force-confold"; };
+S
+mkdir -p "$r/etc/terminal" "$r/run/terminal"
+printf '\n# GoreeCloud Terminal\n[ -r /etc/terminal/bashrc ] && . /etc/terminal/bashrc\n' >> "$r/etc/bash.bashrc"
+rm -rf "$r"/var/lib/apt/lists/* "$r"/var/cache/apt/*.bin "$r"/var/log/* "$r"/tmp/* "$r/etc/resolv.conf" "$r/etc/machine-id"; : > "$r/etc/resolv.conf"
+mkdir -p "$r/var/log/apt" "$r/var/lib/apt/lists/partial"

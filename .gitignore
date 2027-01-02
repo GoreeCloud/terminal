@@ -12,6 +12,7 @@ __pycache__/
 *.log
 engines/work/
 engines/out/
+engines/out-local/
 core/out/
 .gradle/
 .kotlin/

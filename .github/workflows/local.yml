@@ -1,0 +1,97 @@
+name: Terminal
+# GoreeCloud Terminal, the app for the phone itself. android.yml builds and tests Terminal Remote.
+on:
+  pull_request:
+    paths: ["app/**", "core/**", "engines/**", "ci/local.sh", "*.kts", ".github/workflows/local.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "core/**", "engines/**", "ci/local.sh", "*.kts", ".github/workflows/local.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: terminal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  terminal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: grep -E '^[A-Z]' engines/versions.txt >> "$GITHUB_ENV"
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null'
+      # The core in Codi: tested on this computer first, then built for Android.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: codi
+        with: { path: codi/target/release/codi, key: "codi-${{ env.CODI_COMMIT }}" }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.codi.outputs.cache-hit != 'true'
+        with: { repository: GoreeCloud/codi, ref: "${{ env.CODI_COMMIT }}", path: codi, clean: false, persist-credentials: false }
+      - if: steps.codi.outputs.cache-hit != 'true'
+        run: cargo build --release --locked
+        working-directory: codi
+      - if: steps.codi.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: codi/target/release/codi, key: "${{ steps.codi.outputs.cache-primary-key }}" }
+      - name: Test the core on this computer
+        run: core/test.sh codi/target/release/codi
+      - name: Build the core for Android
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" codi/target/release/codi build core/terminalcore.codi --library --target android --kotlin com.goreecloud.terminal.core -o core/out
+      # The engines only change when their versions or their build change, so a finished build is kept.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: engines
+        with: { path: engines/out, key: "engines-${{ hashFiles('engines/build.sh', 'engines/versions.txt', 'engines/openssh/**') }}" }
+      - if: steps.engines.outputs.cache-hit != 'true'
+        name: Build the engines from source
+        run: engines/build.sh fetch && for abi in arm64-v8a x86_64; do ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/build.sh build $abi; done
+      - if: steps.engines.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: engines/out, key: "${{ steps.engines.outputs.cache-primary-key }}" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: engines, path: engines/out, retention-days: 7 }
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with: { gradle-version: "9.5.0" }
+      # Debian and the helper that gives it a root of its own. Both only change when their versions or their build change.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: inside
+        with: { path: engines/out-local, key: "inside-${{ hashFiles('engines/local.sh', 'engines/local.txt', 'engines/versions.txt', 'engines/debian/**') }}" }
+      - if: steps.inside.outputs.cache-hit != 'true'
+        name: Build Debian and its helper
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y mmdebstrap qemu-user-static arch-test gawk debian-archive-keyring > /dev/null
+          for abi in arm64-v8a x86_64; do ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" engines/local.sh helper $abi; sudo engines/local.sh debian $abi; done
+          sudo chown -R "$(id -u)" engines/out-local
+      - if: steps.inside.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: engines/out-local, key: "${{ steps.inside.outputs.cache-primary-key }}" }
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null'
+      - name: Build the app for phones and for emulators
+        run: |
+          for abi in arm64-v8a x86_64; do
+            gradle -Pabi=$abi :app:assembleLocalDebug :app:assembleLocalDebugAndroidTest $([ $abi = arm64-v8a ] && echo :app:assembleLocalPreview)
+            mkdir -p out/$abi; cp app/build/outputs/apk/local/*/*.apk app/build/outputs/apk/androidTest/local/debug/*.apk out/$abi/; rm -r app/build/outputs/apk
+          done
+          ls -l out/*/; find out -name '*preview*' -size +64M | grep . && { echo "the app is too large for the store of builds" >&2; exit 1; } || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: terminal, path: out, retention-days: 7 }
+      - run: gradle -Pabi=x86_64 :app:lintLocalDebug || { grep -E '(Error|Warning):' app/build/intermediates/lint_intermediate_text_report/*/*/*.txt; exit 1; }
+      # Debian for emulators is built for memory pages of 4 KB, as on every computer. For phones it also fits 16 KB.
+      - name: Start Android
+        env: { ANDROID_AVD_HOME: "${{ runner.temp }}/avd", IMAGE: "system-images;android-36;google_apis;x86_64" }
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"; echo no | "$tools/avdmanager" create avd -n proof -k "$IMAGE" -d pixel_6 > /dev/null
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/proof.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proof -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: Run the tests
+        run: PICTURES="$RUNNER_TEMP/pictures" ci/local.sh out/x86_64/app-local-debug.apk out/x86_64/app-local-debug-androidTest.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: terminal-pictures, path: "${{ runner.temp }}/pictures", if-no-files-found: ignore, retention-days: 7 }

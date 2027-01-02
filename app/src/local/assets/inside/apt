@@ -1,0 +1,6 @@
+#!/bin/bash
+# GoreeCloud Terminal: apt and apt-get. They tell the app how far they are, so it can show it. The work is done by Debian's own programs.
+me=/usr/bin/${0##*/}
+if [ -z "${GC_TAB:-}" ] || [ ! -t 1 ]; then exec "$me" "$@"; fi
+f=/run/terminal/$GC_TAB.apt
+"$me" -o APT::Status-Fd=9 "$@" 9> >(last=; while IFS= read -r l; do p=${l#*:}; p=${p#*:}; p=${p%%.*}; [ "$p" = "$last" ] || { last=$p; printf '%s' "$l" > "$f"; }; done; : > "$f")

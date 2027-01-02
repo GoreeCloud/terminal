@@ -1,0 +1,11 @@
+#!/bin/bash
+# GoreeCloud Terminal: su and sudo. Root opens in a tab of its own, after a yes in the app. So nothing that runs here can become root in silence.
+me=${0##*/}
+if [ "$(id -u)" = 0 ] && [ "$me" = su ]; then exec /usr/bin/su "$@"; fi
+if [ "$me" = sudo ]; then while [ $# -gt 0 ]; do case $1 in -u|-g|-h|-p) shift 2 ;; --) shift; break ;; -*) shift ;; *) break ;; esac; done; fi
+if [ "$(id -u)" = 0 ]; then [ $# -gt 0 ] && exec "$@"; exec /bin/bash; fi
+if [ -z "${GC_TAB:-}" ] || [ ! -d /run/terminal ]; then echo "$me: root opens from a tab of Terminal" >&2; exit 1; fi
+what=
+if [ "$me" = sudo ] && [ $# -gt 0 ]; then what=$(printf '%q ' "$@"); fi
+printf '%s' "$what" > "/run/terminal/$GC_TAB.new" && mv "/run/terminal/$GC_TAB.new" "/run/terminal/$GC_TAB.root"
+echo "Root opens in a tab of its own."
