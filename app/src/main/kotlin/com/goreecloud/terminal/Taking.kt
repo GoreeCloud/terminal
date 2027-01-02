@@ -19,6 +19,8 @@ import com.goreecloud.terminal.ui.TerminalView
 import com.goreecloud.terminal.ui.TooMuch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -87,6 +89,9 @@ internal class Taking(private val name: String, private val session: Session, pr
     private fun findPicked() { scope.launch { val t = read { session.text(Session.Part.PICKED) }.orEmpty().lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(200).orEmpty(); find(t) } }
     /** Begins to look for [words], from the newest place on. */
     suspend fun look() { if (mode != Mode.FIND) return; val w = words; val h = read { if (mode != Mode.FIND) null else { session.find(w); if (w.isEmpty()) null else session.step(newer = false) } }; if (w == words && mode == Mode.FIND) { hit = h; looked = w.isNotEmpty() } }
+    private var fitting: Job? = null
+    /** The keyboard came or went. Where the words are is looked up again, once it is still. */
+    fun fit() { if (mode == Mode.FIND) { fitting?.cancel(); fitting = scope.launch { delay(150); val h = read { session.refind() }; if (h != null && mode == Mode.FIND) hit = h } } }
     private fun step(newer: Boolean) { scope.launch { val h = read { session.step(newer) }; if (mode == Mode.FIND) hit = h } }
 
     @Composable fun Over(about: () -> Unit, end: () -> Unit) {

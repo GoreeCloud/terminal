@@ -14,8 +14,10 @@ object Finger {
     private val tool = InstrumentationRegistry.getInstrumentation(); private val context get() = tool.targetContext
     fun nodes(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { nodes(n.getChild(it)) }
     fun words(n: AccessibilityNodeInfo): String = nodes(n).flatMap { listOfNotNull(it.text, it.contentDescription) }.joinToString(" ")
-    fun says(text: String) = nodes().any { text in (it.text ?: "") || text in (it.contentDescription ?: "") }
-    fun waits(text: String, seconds: Int = 30) = until("$text on the screen, there is: ${nodes().mapNotNull { it.text ?: it.contentDescription }.take(30)}", seconds) { says(text) }
+    private fun AccessibilityNodeInfo.says(words: String) = words in (text ?: "") || words in (contentDescription ?: "")
+    // Android keeps copies of what it has read. A text that changed in its place can be old there, so it is asked again before the answer is no.
+    fun says(text: String) = nodes().any { it.says(text) } || nodes().any { it.refresh() && it.says(text) }
+    fun waits(text: String, seconds: Int = 30) = try { until("$text on the screen", seconds) { says(text) } } catch (e: AssertionError) { throw AssertionError("${e.message}, there is: ${nodes().mapNotNull { it.text ?: it.contentDescription }.take(30)}") }
     // The smallest thing with these words: a list also has the words of what is in it.
     private fun find(text: String): AccessibilityNodeInfo? { val all = nodes().filter { it.isClickable && it.isEnabled && text in words(it) }; return all.filter { it.isVisibleToUser }.minByOrNull { words(it).length } ?: all.minByOrNull { words(it).length } }
     /** Scrolls until [text] can be pressed. */

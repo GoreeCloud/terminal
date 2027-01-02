@@ -146,10 +146,11 @@ class ScreensTest {
         SessionScreen("Home Server", "Connected, 2 h 14 min", s, below = { PickBar(lines, act("copy"), act("all"), act("find"), act("leave")) }) { v = it; it.onPick = { k -> n = k; lines = k }; it.postDelayed({ it.pickCell(0, 1); s.pickMove(true, 7, 3) }, 200) }
     } }
     @Test fun find() = shell("printf 'drive   ready on port 8080\\ndrive   timeout after 30 s, trying again\\nsearch  index ready\\nsearch  timeout after 10 s, trying again\\nsearch  connected\\n'; sleep 60").use { s -> until("the sample") { s.lines().any { it == "search  connected" } }; page("find", "2 of 14", work = {
+        until("the text stays when the keyboard comes: ${s.lines()}", 5) { s.lines().first() == "drive   ready on port 8080" }; val l = Session.Looks(); until("both places are marked again", 5) { s.draw(Frame(), null, l); l.hits == 2 }; assertEquals("the older one is the place", listOf(1), (0..1).filter { l.found[it * 5 + 4] == 1 }.map { l.found[it * 5 + 1] })
         press("The one before", "older"); press("The next one", "newer"); press("Stop finding", "leave"); Finger.write("Find in this session", "drive"); until("what was typed") { "typed drive" in did }
     }) {
-        LaunchedEffect(Unit) { kotlinx.coroutines.delay(150); s.find("timeout"); s.step(newer = false); s.step(newer = false) }
-        SessionScreen("Home Server", "Connected, 2 h 14 min", s, below = { FindBar("In docker compose logs", "Line 212 of 1,284", true, act("older"), act("newer")) }, head = { FindField("timeout", "2 of 14", act("leave"), act("go")) { did += "typed $it" } })
+        LaunchedEffect(Unit) { s.find("timeout"); s.step(newer = false); s.step(newer = false) }
+        SessionScreen("Home Server", "Connected, 2 h 14 min", s, below = { FindBar("In docker compose logs", "Line 212 of 1,284", true, act("older"), act("newer")) }, head = { FindField("timeout", "2 of 14", act("leave"), act("go")) { did += "typed $it" } }) { v -> v.onFit = { v.postDelayed({ s.refind() }, 100) } }
     } }
     @Test fun start() = page("start", "Which computer first?", work = { press("Add a computer", "add"); press("Bring them", "bring") }) { StartScreen(null, act("add"), act("bring")) }
     @Test fun add() = page("add", "New computer", work = {

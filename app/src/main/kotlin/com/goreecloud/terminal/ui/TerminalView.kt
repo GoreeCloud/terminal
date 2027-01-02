@@ -49,6 +49,8 @@ class TerminalView(context: Context) : View(context) {
     var onPick: (Int) -> Unit = {}
     /** The keys of a real keyboard for copying and finding. */
     var onCopy: () -> Unit = {}; var onFind: () -> Unit = {}
+    /** Called after the session has got another size. */
+    var onFit: () -> Unit = {}
     private var held = 0; private var late = false; private var lift = 0f; private var lines = 0
     /** For tests: called after each frame that was drawn, with the time when drawing began. */
     internal var onDrawn: ((Long) -> Unit)? = null
@@ -67,7 +69,7 @@ class TerminalView(context: Context) : View(context) {
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = fit()
     private fun fit() {
         val cols = max(2, ((width - 2 * side) / cellW).toInt()); val rows = max(1, (height / cellH).toInt())
-        session?.resize(cols, rows, (cols * cellW).toInt(), (rows * cellH).toInt())
+        session?.resize(cols, rows, (cols * cellW).toInt(), (rows * cellH).toInt()); onFit()
     }
 
     override fun onDraw(c: Canvas) {
@@ -127,7 +129,9 @@ class TerminalView(context: Context) : View(context) {
         val row = frame.top + y
         fun part(n: IntArray, at: Int, how: Int) {
             if (row < n[at + 1] || row > n[at + 3]) return
-            val from = if (row == n[at + 1]) n[at] else 0; val to = (if (row == n[at + 3]) n[at + 2] else frame.cols - 1).coerceAtMost(frame.cols - 1)
+            val from = if (row == n[at + 1]) n[at] else 0; var to = (if (row == n[at + 3]) n[at + 2] else frame.cols - 1).coerceAtMost(frame.cols - 1)
+            // Where a line goes on, it ends with its last letter. An empty one still shows that it belongs to it.
+            if (row != n[at + 3]) while (to > from && frame.code(to, y).let { it == 0 || it == 32 }) to--
             for (x in from..to) tints[x] = how.toByte()
             if (from <= to) { tinted = true; fill.color = when (how) { PICKED -> PICKED_BACK; HERE -> CURSOR; else -> FOUND_BACK }; c.drawRect(side + from * cellW, top, side + (to + 1) * cellW, top + cellH, fill) }
         }

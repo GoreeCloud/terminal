@@ -171,7 +171,7 @@ private fun One(desk: Desk, nav: Nav, asks: Asks, o: Desk.Open, now: Long) {
     }
     val session = line?.session; val scope = rememberCoroutineScope(); val take = remember(session) { session?.let { Taking(name, it, asks, scope) } }
     DisposableEffect(take) { onDispose { take?.leave() } }
-    SideEffect { view?.let { v -> take?.view = v; v.onPick = { take?.onPicked(it) }; v.onCopy = { if (v.picking) take?.copyPicked() else take?.copyAll() }; v.onFind = { take?.find() } } }
+    SideEffect { view?.let { v -> take?.view = v; v.onPick = { take?.onPicked(it) }; v.onCopy = { if (v.picking) take?.copyPicked() else take?.copyAll() }; v.onFind = { take?.find() }; v.onFit = { take?.fit() } } }
     val mode = take?.mode ?: Taking.Mode.NONE
     fun about() = nav.go(Nav.Page.Details(o.computer.id))
     if (mode != Taking.Mode.NONE) BackHandler { take?.leave() }

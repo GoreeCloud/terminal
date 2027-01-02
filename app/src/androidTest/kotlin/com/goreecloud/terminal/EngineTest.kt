@@ -152,6 +152,14 @@ class EngineTest {
         assertTrue(s.pickAll()); assertTrue(s.text(Session.Part.PICKED)!!.let { it.startsWith("NAMES") && it.endsWith("line9") })
         s.unpick(); assertNull(s.text(Session.Part.PICKED)); s.draw(f, null, looks); assertFalse(looks.any)
     }
+    @Test fun keepsTheTextInSightWhenTheScreenGetsLowerWhileFinding() = shell("printf 'one\\ntwo needle\\nthree\\nfour needle\\nfive\\n'; sleep 30", cols = 40, rows = 20).use { s ->
+        until("the text") { s.lines().any { it == "five" } }
+        s.find("needle"); assertEquals(2, s.step(newer = false)?.at); assertEquals(1, s.step(newer = false)?.at)
+        s.resize(40, 12, 400, 240); assertEquals(listOf("one", "two needle", "three", "four needle", "five"), s.lines().take(5))
+        val h = s.refind()!!; assertEquals("the same place as before", listOf(1, 2, 2), listOf(h.at, h.of, h.row)); assertNull("only once", s.refind())
+        s.resize(40, 8, 400, 160); assertEquals("the next step goes on from there", 2, s.step(newer = true)?.at); assertEquals("one", s.lines().first())
+        s.find(null); s.resize(40, 12, 400, 240); assertNull(s.refind())
+    }
     @Test fun findsWordsInEverythingThatIsKept() = shell("i=0; while [ \$i -lt 300 ]; do i=\$((i+1)); case \$i in 7|150|290) echo \"\$i Time-Out here\";; *) echo \"\$i nothing\";; esac; done; sleep 30", cols = 40, rows = 10).use { s ->
         until("the end") { s.lines().any { it == "300 nothing" } }
         s.find("time-out"); val a = s.step(newer = false)!!; assertEquals("the newest first", listOf(3, 3, 290), listOf(a.at, a.of, a.row)); assertTrue("it is shown", s.lines().any { it == "290 Time-Out here" })

@@ -108,7 +108,7 @@ fun TooMuch(all: Amount, end: Amount, seen: Amount?, whole: Boolean, save: () ->
     Drawing(322f, 124f, "A long page does not fit onto the clipboard") {
         drawRoundRect(Ink.text, Offset(22f, 10f), Size(86f, 110f), CornerRadius(12f)); box(14f, 0f, 102f, 12f, 6f, Ink.soft)
         for ((i, w) in listOf(46f, 58f, 34f, 52f, 40f).withIndex()) dash(36f, 30f + i * 14, 36f + w, 30f + i * 14, Ink.button, 5f)
-        dots("M130 62h29", Ink.amber, 6f, 14f); box(180f, 22f, 76f, 92f, 16f, Ink.amber); box(200f, 12f, 36f, 22f, 9f, Ink.onAmber); dash(198f, 56f, 238f, 56f, Ink.onAmber, 5f); dash(198f, 72f, 226f, 72f, Ink.onAmber, 5f)
+        dots("M130 62h31", Ink.amber, 6f, 14f); box(180f, 22f, 76f, 92f, 16f, Ink.amber); box(200f, 12f, 36f, 22f, 9f, Ink.onAmber); dash(198f, 56f, 238f, 56f, Ink.onAmber, 5f); dash(198f, 72f, 226f, 72f, Ink.onAmber, 5f)
         drawCircle(Ink.raised, 19f, Offset(256f, 102f)); drawCircle(Ink.gold, 15f, Offset(256f, 102f)); dash(256f, 94f, 256f, 103f, Ink.onAmber, 4f); dash(256f, 109.5f, 256f, 109.6f, Ink.onAmber, 4f)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Title("This is too much to copy at once", size = 26.sp); Words("${if (whole) "The session holds" else "This is"} ${all.size()} of text. Copying takes up to ${Session.CLIP / 1024} KB. Nothing is copied yet.", size = 15.sp, color = Ink.soft) }

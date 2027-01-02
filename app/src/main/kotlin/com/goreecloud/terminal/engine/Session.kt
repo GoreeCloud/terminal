@@ -82,7 +82,12 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
     fun key(key: Int, mods: Int = 0, letter: Int = 0): Boolean = lock.withLock { if (h == 0L) null else Native.key(h, key, mods, letter) }?.let(program::write) ?: false
 
     fun resize(cols: Int, rows: Int, width: Int, height: Int) {
-        lock.withLock { if (h != 0L) Native.resize(h, cols, rows, width / cols, height / rows) }
+        lock.withLock {
+            if (h == 0L) return@withLock
+            // While libghostty-vt looks for words, it holds on to the empty lines below the text. A lower screen would then push the text out of sight, so it lets go first. See refind.
+            if (looking != null && !lost && (cols != size[0] || rows != size[1])) { Native.find(h, null); lost = true }
+            Native.resize(h, cols, rows, width / cols, height / rows)
+        }
         size = intArrayOf(cols, rows, width, height); program.size(cols, rows, width, height)
     }
     fun scroll(lines: Int) { lock.withLock { if (h != 0L) Native.scroll(h, lines) }; onChange() }
@@ -124,13 +129,28 @@ class Session(first: Program, cols: Int, rows: Int, scrollbackBytes: Long = 10_0
     /** A place where the words were found: the [at]th of [of], counted from the first. [row] counts from 1, out of [rows]. [command] printed it, if that is known. */
     class Hit(val at: Int, val of: Int, val row: Int, val rows: Int, val command: String?)
     /** Looks for [words] in everything that the session still has. Small and large letters are the same. Null ends it. */
-    fun find(words: String?) { lock.withLock { if (h != 0L) Native.find(h, words?.takeIf { it.isNotEmpty() }?.toByteArray()) }; onChange() }
+    fun find(words: String?) { lock.withLock { looking = words?.takeIf { it.isNotEmpty() }?.toByteArray(); found = 0; lost = false; if (h != 0L) Native.find(h, looking) }; onChange() }
+    // What is looked for, which place was gone to last, and whether the engine had to let go of it.
+    private var looking: ByteArray? = null; private var found = 0L; private var lost = false
     /** Goes to an older place, or to a [newer] one, and shows it. The first step leads to the newest. Null if there is none. It reads everything, so it is not for the main thread. */
     fun step(newer: Boolean): Hit? = lock.withLock {
-        val n = LongArray(4)
-        if (h == 0L || !Native.step(h, newer, n)) null
-        else Hit(n[0].toInt(), n[1].toInt(), n[2].toInt() + 1, n[3].toInt(), if (Native.other(h)) null else (blocks.size() - 1 downTo 0).firstOrNull { blocks.firstRow(it) <= n[2] }?.let { blocks.command(it) }?.takeIf { it.isNotBlank() })
+        resume(); go(newer)
     }.also { onChange() }
+    /** Goes back to the place that was shown before the screen changed its size. Null if nothing has to be done. Not for the main thread either. */
+    fun refind(): Hit? = lock.withLock { resume() }?.also { onChange() }
+    private fun resume(): Hit? {
+        if (!lost || h == 0L) return null
+        lost = false; Native.find(h, looking)
+        val before = found; if (before == 0L) return null
+        var hit = go(newer = false); while (hit != null && hit.at > before) hit = go(newer = false)
+        return hit
+    }
+    private fun go(newer: Boolean): Hit? {
+        val n = LongArray(4)
+        if (h == 0L || !Native.step(h, newer, n)) return null
+        found = n[0]
+        return Hit(n[0].toInt(), n[1].toInt(), n[2].toInt() + 1, n[3].toInt(), if (Native.other(h)) null else (blocks.size() - 1 downTo 0).firstOrNull { blocks.firstRow(it) <= n[2] }?.let { blocks.command(it) }?.takeIf { it.isNotBlank() })
+    }
 
     /** Brings [frame] up to date. False if nothing changed. */
     fun draw(frame: Frame, marks: MutableList<Mark>? = null, looks: Looks? = null): Boolean = lock.withLock {
