@@ -44,7 +44,8 @@ android {
     // Android only runs programs that lie unpacked beside the app's libraries.
     packaging { jniLibs { useLegacyPackaging = true } }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
-    lint { warningsAsErrors = true; disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi") }
+    // Terminal comes in one package for each processor, because each has its own Debian. So no package is without one by mistake.
+    lint { warningsAsErrors = true; disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi", "ChromeOsAbiSupport") }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
