@@ -49,7 +49,9 @@ class AppTest {
             Finger.waits("It knows one more computer"); Finger.press("Open Home Server")
             run("echo hi\$((1+1))", "hi2"); Finger.waits("Connected"); assertTrue("Android knows that a session is open", "Keep" in shell("dumpsys activity services ${context.packageName}"))
             // tmux fills the screen, so only what is seen can be copied. It is marked as private, and it can be taken out of the clipboard again.
-            val clip = context.getSystemService(android.content.ClipboardManager::class.java); fun clipped() = main { clip.primaryClip?.getItemAt(0)?.text?.toString() }; val earlier = main { clip.primaryClip }
+            val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+            fun clipped() = main { clip.primaryClip?.getItemAt(0)?.text?.toString() }
+            val earlier = main { clip.primaryClip }
             Finger.press("Session options"); Finger.waits("A program fills the screen"); assertTrue(!Finger.says("Copy all text")); Finger.picture("app-menu"); Finger.press("Copy what you see"); Finger.waits("copied"); assertTrue("${clipped()}", "hi2" in clipped()!!)
             if (Build.VERSION.SDK_INT >= 33) assertTrue("the preview stays hidden", main { clip.primaryClipDescription!!.extras.getBoolean("android.content.extra.IS_SENSITIVE") })
             Finger.press("Clear it"); until("the clipboard is empty") { clipped() == null }
