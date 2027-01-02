@@ -9,11 +9,12 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     ndkVersion = pins.getValue("NDK")
     defaultConfig {
+        // GoreeCloud Terminal Remote. It keeps the name that Android knows it by since the first preview, so that an update keeps its computers and its key.
         applicationId = "com.goreecloud.terminal"
         minSdk = pins.getValue("API").toInt()
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.1.0-dev.4"
+        versionCode = 5
+        versionName = "0.1.0-dev.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

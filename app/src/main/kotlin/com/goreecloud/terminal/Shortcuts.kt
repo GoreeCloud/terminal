@@ -25,7 +25,7 @@ internal object Shortcuts {
             m.dynamicShortcuts = made.take(minOf(4, m.maxShortcutCountPerActivity))
             // One that was pulled onto the home screen gets the new name, or says that its computer is gone.
             m.updateShortcuts(made); val gone = m.pinnedShortcuts.map { it.id }.filter { id -> made.none { it.id == id } }
-            if (gone.isNotEmpty()) m.disableShortcuts(gone, "This computer is no longer in Terminal")
+            if (gone.isNotEmpty()) m.disableShortcuts(gone, "This computer is no longer in Terminal Remote")
         } catch (e: RuntimeException) { /* Android limits how often this may change. The next change brings it up to date. */ }
     }
     private fun picture(s: Saved): Bitmap {

@@ -85,7 +85,7 @@ fun AddScreen(old: Saved?, color: Saved.Color, key: String, back: () -> Unit, ke
             Column(Modifier.padding(24.dp, if (old == null) 26.dp else 22.dp, 24.dp, 0.dp), Arrangement.spacedBy(16.dp)) {
                 val next = KeyboardOptions(KeyboardCapitalization.None, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
                 if (old == null) Group("Or type two things")
-                if (left.isNotEmpty()) Words("Left out, because Terminal does not know it yet: $left", size = 15.sp, color = Ink.gold)
+                if (left.isNotEmpty()) Words("Left out, because Terminal Remote does not know it yet: $left", size = 15.sp, color = Ink.gold)
                 Field("Address", host, wrong = "This is not an address".takeIf { tried && badHost }, keys = next) { v ->
                     // Something longer that came at once was pasted. A whole line such as "ssh sam@home.example" fills both places.
                     val whole = if (v.length > host.length + 3 && (' ' in v.trim() || '@' in v || "://" in v)) Desk.address(v) else null

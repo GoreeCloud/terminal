@@ -119,7 +119,7 @@ class ScreensTest {
     @Test fun lostConnection() = page("lost-connection", "Your work goes on", work = { press("Try now", "retry"); press("Close", "close") }) {
         Column(Modifier.fillMaxSize().background(Color(0xFF121316)).safeDrawingPadding()) { Box(Modifier.weight(1f)); LostConnection(true, 8, act("retry"), act("close")) }
     }
-    @Test fun sidebar() = page("sidebar", "Terminal", work = { press("Working for", "home"); press("Nothing running", "cloud"); press("laptop.example", "laptop"); press("New session", "new"); press("Settings", "settings") }) {
+    @Test fun sidebar() = page("sidebar", "Terminal Remote", work = { press("Working for", "home"); press("Nothing running", "cloud"); press("laptop.example", "laptop"); press("New session", "new"); press("Settings", "settings") }) {
         Sidebar(listOf(Entry(home, "Working for 2 h 14 min", true, press = act("home")), Entry(cloud, "Nothing running", false, press = act("cloud"))), listOf(Entry(home, "home.example", false, press = act("home2")), Entry(cloud, "cloud.example", false, press = act("cloud2")), Entry(laptop, "laptop.example", false, press = act("laptop"))), act("close"), act("new"), act("settings"))
     }
     private val SAMPLE = "NAMES         STATUS\\ndrive         Up 6 days (healthy)\\nsearch        Up 6 days (healthy)\\noverview      Up 2 days (healthy)\\n\\nFilesystem   Size  Used  Use%%\\n/dev/vda1    160G   71G   47%%\\n/srv/data    900G  412G   46%%\\n"

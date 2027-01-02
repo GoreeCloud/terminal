@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""gc-terminal add: let a phone with GoreeCloud Terminal into this computer, by showing it a code.
+"""gc-terminal add: let a phone with GoreeCloud Terminal Remote into this computer, by showing it a code.
 
 The code holds the address of this computer, how to recognize it, and a key that works once, for five minutes, and only
 to hand over the phone's own key. Nothing is let in before someone says yes here. It needs Python 3.8 and OpenSSH, no
@@ -176,7 +176,7 @@ def add(o):
             picture = shown(code(text.encode())); lines = picture.count("\n") + 1
             if wide and (wide.lines < lines + 3 or wide.columns < lines * 2): print("This window is too small for the code. It needs %d lines and %d columns. Make it larger, or the text smaller." % (lines + 3, lines * 2))
             print("\n" + picture + "\n")
-        print("Open GoreeCloud Terminal on the phone, and scan this code.\nFor one phone, 5 minutes long. Ctrl+C ends it.", flush=True)
+        print("Open GoreeCloud Terminal Remote on the phone, and scan this code.\nFor one phone, 5 minutes long. Ctrl+C ends it.", flush=True)
         end = time.time() + LIVES; ask = room + "/ask"
         while not os.path.exists(ask):
             if time.time() > end: print("The 5 minutes are over, and no phone came."); return 1
@@ -225,7 +225,7 @@ def accept(room):
 
 
 def main():
-    p = argparse.ArgumentParser(prog="gc-terminal", description="Lets a phone with GoreeCloud Terminal into this computer."); s = p.add_subparsers(dest="what", required=True)
+    p = argparse.ArgumentParser(prog="gc-terminal", description="Lets a phone with GoreeCloud Terminal Remote into this computer."); s = p.add_subparsers(dest="what", required=True)
     a = s.add_parser("add", help="show a code for a phone to scan"); a.add_argument("--address", action="append", help="where the phone finds this computer; can be given more than once"); a.add_argument("--port", type=int); a.add_argument("--name", help="how the phone calls this computer"); a.add_argument("--text", action="store_true", help="show the code as text")
     c = s.add_parser("accept"); c.add_argument("room"); o = p.parse_args()
     # A window that is closed, or a line that breaks, ends it like Ctrl+C. The key that works once must not stay behind.

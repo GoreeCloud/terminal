@@ -12,6 +12,7 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - 0.1.0-dev.4: more than 256 KB is not copied in silence. The app says how much it is, and offers to save all of it as a file, or to copy the end.
 - 0.1.0-dev.4: words can be found in everything that a session still has, from the newest place on.
 - 0.1.0-dev.4: with a real keyboard, Ctrl+Shift+C copies and Ctrl+Shift+F finds.
+- 0.1.0-dev.5: the app now has its right name, Terminal Remote. There will be two separate apps. Saved computers and the key stay, because Android still knows it by the same name. GoreeCloud Terminal, the command line on the phone itself, is another app and not begun.
 - Test only: the setup test waits for the button "Open" before it taps. On a slow emulator it tapped "Open Home Server" instead, and then waited for the wrong computer.
 - 0.1.0-dev.3: on a small screen with the keyboard open, the picture on the password screen makes room, so that both buttons can be seen.
 - 0.1.0-dev.3: nothing that is typed in the app is offered to the password manager of the phone. Before, Bitwarden asked whether it may keep a password that Terminal promises to forget. Found on a real phone, because an emulator has no password manager.
@@ -48,6 +49,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.14 |
+| Internal document revision | rev.15 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-02T00:10:00+00:00 |
+| Last edited | 2027-01-02T01:25:00+00:00 |
