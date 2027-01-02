@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** What a person does with the text of one session: its menu, copying, picking by hand, and finding. Nothing is copied or saved without a tap. */
-internal class Taking(private val name: String, private val session: Session, private val asks: Clip, private val scope: CoroutineScope, private val about: String? = "Address, key and files") {
+internal class Taking(private val name: String, private val session: Session, private val asks: Clip, private val scope: CoroutineScope, private val page: String? = "Address, key and files") {
     enum class Mode { NONE, MENU, TOO_MUCH, PICK, FIND }
     /** What came of it, for a moment. */
     class Note(val what: String, val more: String, val ok: Boolean = true, val clear: Boolean = false)
@@ -95,7 +95,7 @@ internal class Taking(private val name: String, private val session: Session, pr
     private fun step(newer: Boolean) { scope.launch { val h = read { session.step(newer) }; if (mode == Mode.FIND) hit = h } }
 
     @Composable fun Over(about: () -> Unit, end: () -> Unit) {
-        if (mode == Mode.MENU) SessionMenu(name, about, all, filled, seen, last, Deal(::copyAllNow, ::copySeenNow, ::copyLastNow, ::pick, { find() }, { leave(); about() }, { leave(); end() }, ::leave))
+        if (mode == Mode.MENU) SessionMenu(name, page, all, filled, seen, last, Deal(::copyAllNow, ::copySeenNow, ::copyLastNow, ::pick, { find() }, { leave(); about() }, { leave(); end() }, ::leave))
         else sizes?.let { (a, e) -> TooMuch(a, e, seen, whole, ::save, { give(tail) }, ::copySeenNow, ::leave) }
     }
     private fun copyAllNow() { copyAll() }

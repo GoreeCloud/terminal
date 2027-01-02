@@ -11,6 +11,10 @@ These parts by others do the work that GoreeCloud should not invent itself. The 
 | SnakeYAML Engine | 3.2, October 3, 2026 | Reads YAML files to find mistakes. It never makes objects from them | Apache-2.0 | Newest release |
 | ZXing core | 3.5.4 | Finds the words in a code that the camera sees | Apache-2.0 | One release behind. 3.6.0 came out on December 19, 2026 and waits until it has proven itself |
 | CameraX | 1.7.0 | Shows the camera while a code is scanned | Apache-2.0 | Newest release |
+| PRoot, only in Terminal | commit `38186ea7`, December 30, 2026, from the branch that Termux keeps | Shows the programs of Debian a root and a folder tree of their own | GPL-2.0-or-later | Newest commit. This branch has no releases |
+| talloc, only in Terminal | 2.6.0 | Memory for PRoot | LGPL-3.0-or-later | Newest release |
+| Debian, only in Terminal | 13 (trixie) as of January 1, 2027 | The system inside the app. It gets its updates from Debian | Each package has its own. Every license is in `/usr/share/doc` inside | The stable release |
+| XZ for Java, only in Terminal | 1.10 | Unpacks Debian | 0BSD | Stable release |
 | Zig | 0.17.1 | Builds libghostty-vt. Not in the app | MIT | Required by libghostty-vt |
 
 ## How the source was checked
@@ -20,6 +24,9 @@ Checked on December 26, 2026, and OpenSSH 10.7p2 on January 1, 2027.
 - **libghostty-vt:** minisign signature is good, with the key that Ghostty publishes.
 - **OpenSSH:** GPG signature is good, key `7168 B983 815A 5EEF 59A4 ADFD 2A3F 414E 7360 60BA`. Its checksum is also the one in the release notes. The same release is published as 10.7p1, but it calls itself 10.7p2.
 - **OpenSSL:** GPG signature is good, key `B146 647E 45A7 B339 47AB 226B 2A2C 87D1 6169 2D40`.
+- **talloc:** GPG signature is good, key `9147 A339 7195 18EE 9011 BCB5 4793 9161 1308 4025` of Samba. The key itself has expired.
+- **PRoot:** there are no signed releases. The commit is pinned by its checksum.
+- **Debian:** `mmdebstrap` checks every list and package against the keys of Debian. The day is pinned, so the same build gives the same packages.
 - **Zig:** checksum matches the index on ziglang.org.
 - **JetBrains Mono:** checksum recorded from the project's own release. No signature was checked.
 
@@ -38,6 +45,12 @@ The library contains highway (Apache-2.0 or BSD-3-Clause), simdutf (Apache-2.0 o
 - OpenSSH is built without zlib, PAM and security keys. Only its client `ssh` is in the app.
 - Android refuses to run a downloaded program. So `ssh` is in the package as `libssh_client.so`, and never changes after installation.
 
+## PRoot and Debian in Terminal
+
+- Android runs no program that an app has written itself. PRoot and its loader are in the package like `ssh` is in the other app. The loader then loads the programs of Debian. The founder allowed this for Terminal on January 2, 2027, and for no other app. Android allows it today, and may close it one day.
+- PRoot is no wall. What keeps Debian inside is Android's own fence around each app. PRoot only changes what the programs see.
+- PRoot runs beside the app as a program of its own. Its source is named above, and `engines/local.sh` shows how it is built.
+
 ## Known security problems
 
 Checked on January 1, 2027.
@@ -46,6 +59,8 @@ Checked on January 1, 2027.
 - **OpenSSL 3.5.10:** three problems of low severity were published on December 22, 2026, and no newer release was found. CVE-2026-95690 is in DTLS and CVE-2026-120664 is in RFC 3779. Neither is used by OpenSSH. CVE-2026-121481 needs a very large text for `EVP_EncodeBlock`. CVE-2026-72896 followed on December 29: AES-CCM can use a number twice. OpenSSH has no cipher with CCM. Update when 3.5.11 appears.
 - **libghostty-vt 1.1.0:** contains the repairs for the four problems in the library that Ghostty published on October 27, 2026. OSV still names two old ones for it, CVE-2024-56803 and CVE-2026-26982. They were in the Ghostty app, and were repaired in its versions 1.0.1 and 1.3.0.
 - **ZXing core 3.5.4 and CameraX 1.7.0:** none in the OSV database. The words of a code are checked before anything is done with them.
+- **Debian:** the packages are as old as the day above until the person runs `apt upgrade`. The app does not do that by itself yet.
+- **PRoot, talloc 2.6.0 and XZ for Java 1.10:** not checked against the OSV database yet.
 - **SnakeYAML Engine 3.2:** none in the OSV database. The app limits the size, the number of levels and the repeats of a file before reading it.
 
 ## Updating
@@ -70,6 +85,6 @@ Codi cannot call C yet. So a thin layer in C connects the engine, Codi and Andro
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof in progress |
-| Internal document revision | rev.4 |
+| Internal document revision | rev.5 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-01T20:40:00+00:00 |
+| Last edited | 2027-01-02T08:20:00+00:00 |

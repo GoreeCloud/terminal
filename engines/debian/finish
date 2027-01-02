@@ -30,4 +30,5 @@ S
 mkdir -p "$r/etc/terminal" "$r/run/terminal"
 printf '\n# GoreeCloud Terminal\n[ -r /etc/terminal/bashrc ] && . /etc/terminal/bashrc\n' >> "$r/etc/bash.bashrc"
 rm -rf "$r"/var/lib/apt/lists/* "$r"/var/cache/apt/*.bin "$r"/var/log/* "$r"/tmp/* "$r/etc/resolv.conf" "$r/etc/machine-id"; : > "$r/etc/resolv.conf"
+chroot "$r" apt-get clean
 mkdir -p "$r/var/log/apt" "$r/var/lib/apt/lists/partial"

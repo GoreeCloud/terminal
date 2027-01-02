@@ -88,6 +88,7 @@ debian() {
     --dpkgopt='path-exclude=/usr/share/man/*' --dpkgopt='path-exclude=/usr/share/info/*' --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' --dpkgopt='path-exclude=/usr/share/locale/*' \
     --customize-hook="$here/debian/finish \"\$1\"" --skip=output/dev \
     "$DEBIAN_SUITE" "$t/debian.tar" "deb [signed-by=$keys] $mirror $DEBIAN_SUITE main" "deb [signed-by=$keys] $mirror $DEBIAN_SUITE-updates main" "deb [signed-by=$keys] $safe $DEBIAN_SUITE-security main"
+  echo "the largest files:"; tar tvf "$t/debian.tar" | sort -k5 -rn | head -25 | awk '{print $5, $6}' || true
   xz -9e -T0 --stdout "$t/debian.tar" > "$out/debian.tar.xz"
   (cd "$out" && sha256sum debian.tar.xz && ls -l debian.tar.xz && echo "unpacked: $(stat -c %s "$t/debian.tar")"); rm -rf "$t"
 }
