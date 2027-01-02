@@ -48,11 +48,22 @@ class AppTest {
             // It knows one more computer and says so, once. SetupTest adds it.
             Finger.waits("It knows one more computer"); Finger.press("Open Home Server")
             run("echo hi\$((1+1))", "hi2"); Finger.waits("Connected"); assertTrue("Android knows that a session is open", "Keep" in shell("dumpsys activity services ${context.packageName}"))
+            // tmux fills the screen, so only what is seen can be copied. It is marked as private, and it can be taken out of the clipboard again.
+            val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+            fun clipped() = main { clip.primaryClip?.getItemAt(0)?.text?.toString() }
+            val earlier = main { clip.primaryClip }
+            Finger.press("Session options"); Finger.waits("A program fills the screen"); assertTrue(!Finger.says("Copy all text")); Finger.picture("app-menu"); Finger.press("Copy what you see"); Finger.waits("copied"); assertTrue("${clipped()}", "hi2" in clipped()!!)
+            if (Build.VERSION.SDK_INT >= 33) assertTrue("the preview stays hidden", main { clip.primaryClipDescription!!.extras.getBoolean("android.content.extra.IS_SENSITIVE") })
+            Finger.press("Clear it"); until("the clipboard is empty") { clipped() == null }
+            // What is typed is found, in the screen of tmux too, and the newest place comes first.
+            Finger.press("Session options"); Finger.press("Find in this session"); Finger.write("Find in this session", "HI2"); Finger.waits("1 of 1"); Finger.waits("Found in this session"); Finger.picture("app-find"); Finger.write("Find in this session", "nowhere at all"); Finger.waits("This is not in the session"); Finger.press("Stop finding")
+            Finger.press("Session options"); Finger.press("Pick text by hand"); Finger.waits("1 line is picked"); Finger.press("All"); Finger.waits("lines are picked"); Finger.picture("app-pick"); Finger.press("Copy"); Finger.waits("are copied"); assertTrue("hi2" in clipped()!!)
+            main { if (earlier != null) clip.setPrimaryClip(earlier) else clip.clearPrimaryClip() }
             // What stands on the app's icon only works with the word that this app put there.
             val c = main { desk.computers.single() }; assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id)) }); assertNull(main { desk.fromShortcut(Intent().putExtra("computer", c.id).putExtra("way", "guess")) })
             val icon = context.getSystemService(android.content.pm.ShortcutManager::class.java); assertEquals(listOf<CharSequence?>("Home Server"), icon.dynamicShortcuts.map { it.shortLabel })
             // A new YAML file with a mistake.
-            Finger.press("Session options"); Finger.waits("While you work"); Finger.picture("app-computer"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
+            Finger.press("Session options"); Finger.waits("What do you need?"); Finger.press("About Home Server"); Finger.waits("While you work"); Finger.picture("app-computer"); Finger.press("Files"); Finger.waits("New file"); Finger.press("New file"); Finger.write("Name of the new file", name); Finger.press("Make it"); Finger.waits("nothing changed")
             fun write(t: String) { val n = Finger.nodes().first { it.className == "android.widget.EditText" && it.isEditable }; n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t) }); Thread.sleep(400) }
             write("app:\n  image: a:1\n   port: 80\n  name: x\n"); Finger.press("Save"); Finger.waits("one space too far in"); Finger.picture("app-mistake"); Finger.press("Fix it and save"); Finger.waits(", saved")
             run("clear; md5sum < $name", md5("app:\n  image: a:1\n  port: 80\n  name: x\n") + "  -")

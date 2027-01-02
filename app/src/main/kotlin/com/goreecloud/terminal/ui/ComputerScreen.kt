@@ -66,7 +66,7 @@ fun KeysScreen(kept: DeviceKey.Protection, opens: List<Saved>, ask: Boolean, oth
             KeyPicture(opens)
             Column(Modifier.padding(24.dp, 14.dp, 24.dp, 0.dp), Arrangement.spacedBy(6.dp)) {
                 Title("This phone", size = 21.sp); Words(says ?: where(kept), size = 15.sp, color = if (says != null) Ink.gold else Ink.soft)
-                Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) { Main("Add to a computer", Modifier.weight(1f), 52.dp, add); Round(Lines.COPY, "Copy the public half", Ink.button, 52.dp, copy) }
+                Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) { Main("Add to a computer", Modifier.weight(1f), 52.dp, add); Round(Lines.COPY, "Copy the public half", Ink.button, 52.dp, press = copy) }
             }
             Column(Modifier.padding(24.dp, 18.dp, 24.dp, 0.dp)) {
                 Choice("Ask for my fingerprint", askSays, ask, last = others.isEmpty(), change = change)

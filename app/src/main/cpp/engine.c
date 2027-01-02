@@ -34,6 +34,10 @@ struct term {
     size_t reply_len;
     struct event *events;
     unsigned head, count;
+    // The part that a person has picked. Its two ends move along when the text does. They belong to the screen that was seen then.
+    GhosttyTrackedGridRef from, to;
+    GhosttyTerminalScreen on;
+    GhosttySearch search;
 };
 
 static struct term *of(jlong h) { return (struct term *)(intptr_t)h; }
@@ -70,6 +74,9 @@ static void on_prompt(GhosttyTerminal t, void *user, const GhosttyTerminalSemant
 
 static void free_term(struct term *s) {
     if (!s) return;
+    ghostty_search_free(s->search);
+    ghostty_tracked_grid_ref_free(s->from);
+    ghostty_tracked_grid_ref_free(s->to);
     ghostty_key_event_free(s->key);
     ghostty_key_encoder_free(s->enc);
     ghostty_render_state_row_cells_free(s->cells);
@@ -147,37 +154,85 @@ JNIEXPORT void JNICALL Java_com_goreecloud_terminal_engine_Native_scroll(JNIEnv 
     ghostty_terminal_scroll_viewport(of(h)->t, v);
 }
 
-// The session holds its lock throughout. Never change the viewport, active selection or clipboard.
-JNIEXPORT jbyteArray JNICALL Java_com_goreecloud_terminal_engine_Native_snapshot(JNIEnv *e, jclass c, jlong h, jint limit) {
+// Text for copying, picking and finding. A row counts from the first line that is still kept, as in number 8 of a frame.
+static GhosttyPoint point(GhosttyPointTag tag, uint32_t x, uint32_t y) {
+    GhosttyPoint p = { .tag = tag };
+    p.value.coordinate.x = (uint16_t)x; p.value.coordinate.y = y;
+    return p;
+}
+static GhosttyTerminalScreen screen_of(GhosttyTerminal t) {
+    GhosttyTerminalScreen v = GHOSTTY_TERMINAL_SCREEN_PRIMARY;
+    ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &v);
+    return v;
+}
+static uint32_t total_rows(GhosttyTerminal t) {
+    size_t n = 0;
+    ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_TOTAL_ROWS, &n);
+    return n > INT32_MAX ? INT32_MAX : (uint32_t)n;
+}
+// The two ends of what is picked, the earlier one first. False if nothing is picked, or not on this screen.
+static bool ends(struct term *s, GhosttyPointCoordinate *a, GhosttyPointCoordinate *b, bool *swapped) {
+    if (!s->from || !s->to || s->on != screen_of(s->t) ||
+        ghostty_tracked_grid_ref_point(s->from, GHOSTTY_POINT_TAG_SCREEN, a) != GHOSTTY_SUCCESS ||
+        ghostty_tracked_grid_ref_point(s->to, GHOSTTY_POINT_TAG_SCREEN, b) != GHOSTTY_SUCCESS) return false;
+    *swapped = b->y < a->y || (b->y == a->y && b->x < a->x);
+    if (*swapped) { GhosttyPointCoordinate c = *a; *a = *b; *b = c; }
+    return true;
+}
+static void unpick(struct term *s) {
+    ghostty_tracked_grid_ref_free(s->from); ghostty_tracked_grid_ref_free(s->to);
+    s->from = s->to = NULL;
+}
+static bool pick_between(struct term *s, const GhosttySelection *v) {
+    GhosttyPointCoordinate a, b;
+    unpick(s);
+    if (ghostty_terminal_point_from_grid_ref(s->t, &v->start, GHOSTTY_POINT_TAG_SCREEN, &a) != GHOSTTY_SUCCESS ||
+        ghostty_terminal_point_from_grid_ref(s->t, &v->end, GHOSTTY_POINT_TAG_SCREEN, &b) != GHOSTTY_SUCCESS ||
+        ghostty_terminal_grid_ref_track(s->t, point(GHOSTTY_POINT_TAG_SCREEN, a.x, a.y), &s->from) != GHOSTTY_SUCCESS ||
+        ghostty_terminal_grid_ref_track(s->t, point(GHOSTTY_POINT_TAG_SCREEN, b.x, b.y), &s->to) != GHOSTTY_SUCCESS) { unpick(s); return false; }
+    s->on = screen_of(s->t);
+    return true;
+}
+
+JNIEXPORT jboolean JNICALL Java_com_goreecloud_terminal_engine_Native_other(JNIEnv *e, jclass c, jlong h) { (void)e; (void)c; return screen_of(of(h)->t) != GHOSTTY_TERMINAL_SCREEN_PRIMARY; }
+
+// A part as plain text: 0 everything that is kept, 1 what is seen, 2 what is picked, 3 the rows a to b. The view, the clipboard and what is picked
+// stay as they are. size gets how many bytes it has. The answer is null if these are more than the limit, and never only a piece.
+JNIEXPORT jbyteArray JNICALL Java_com_goreecloud_terminal_engine_Native_text(JNIEnv *e, jclass c, jlong h, jint what, jint a, jint b, jint limit, jlongArray size) {
     (void)c;
-    if (limit < 1 || limit > 262144) { fail(e, "invalid snapshot limit"); return NULL; }
-    GhosttyTerminal t = of(h)->t;
-    GhosttyTerminalScreen screen;
-    uint16_t cols = 0;
-    size_t rows = 0, needed = 0, written = 0;
+    struct term *s = of(h);
+    uint16_t cols = 0, rows = 0;
+    uint32_t total = total_rows(s->t);
+    GhosttyPoint first, last;
+    GhosttySelection part = {0};
     GhosttyFormatter f = NULL;
-    GhosttySelection selection = {0};
+    size_t needed = 0, written = 0;
     uint8_t *buf = NULL;
     jbyteArray result = NULL;
     bool unwrap = true;
-    if (ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen) != GHOSTTY_SUCCESS ||
-        screen != GHOSTTY_TERMINAL_SCREEN_PRIMARY) {
-        fail(e, "full scrollback is unavailable on the alternate screen");
-        return NULL;
+    ghostty_terminal_get(s->t, GHOSTTY_TERMINAL_DATA_COLS, &cols);
+    ghostty_terminal_get(s->t, GHOSTTY_TERMINAL_DATA_ROWS, &rows);
+    if (limit < 1 || !cols || !rows || !total) { fail(e, "a limit or a size that does not fit"); return NULL; }
+    if (what == 0) {
+        if (screen_of(s->t) != GHOSTTY_TERMINAL_SCREEN_PRIMARY) { fail(e, "a program fills the screen, so the text before it is not there"); return NULL; }
+        first = point(GHOSTTY_POINT_TAG_SCREEN, 0, 0); last = point(GHOSTTY_POINT_TAG_SCREEN, cols - 1u, total - 1);
+    } else if (what == 1) {
+        first = point(GHOSTTY_POINT_TAG_VIEWPORT, 0, 0); last = point(GHOSTTY_POINT_TAG_VIEWPORT, cols - 1u, rows - 1u);
+    } else if (what == 2) {
+        GhosttyPointCoordinate x, y; bool swapped;
+        if (!ends(s, &x, &y, &swapped)) return NULL;
+        first = point(GHOSTTY_POINT_TAG_SCREEN, x.x, x.y); last = point(GHOSTTY_POINT_TAG_SCREEN, y.x, y.y);
+    } else {
+        if (a < 0 || b < a || (uint32_t)a >= total) return NULL;
+        first = point(GHOSTTY_POINT_TAG_SCREEN, 0, (uint32_t)a); last = point(GHOSTTY_POINT_TAG_SCREEN, cols - 1u, (uint32_t)b < total ? (uint32_t)b : total - 1);
     }
-    if (ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_COLS, &cols) != GHOSTTY_SUCCESS ||
-        ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_TOTAL_ROWS, &rows) != GHOSTTY_SUCCESS ||
-        !cols || !rows || rows - 1 > UINT32_MAX) goto error;
-    GhosttyPoint first = { .tag = GHOSTTY_POINT_TAG_SCREEN, .value = { .coordinate = { .x = 0, .y = 0 } } };
-    GhosttyPoint last = { .tag = GHOSTTY_POINT_TAG_SCREEN, .value = { .coordinate = { .x = (uint16_t)(cols - 1), .y = (uint32_t)(rows - 1) } } };
-    if (ghostty_terminal_grid_ref(t, first, &selection.start) != GHOSTTY_SUCCESS ||
-        ghostty_terminal_grid_ref(t, last, &selection.end) != GHOSTTY_SUCCESS ||
-        ghostty_formatter_terminal_new(NULL, &f, t) != GHOSTTY_SUCCESS ||
-        ghostty_formatter_set(f, GHOSTTY_FORMATTER_OPT_SELECTION, &selection) != GHOSTTY_SUCCESS ||
+    if (ghostty_terminal_grid_ref(s->t, first, &part.start) != GHOSTTY_SUCCESS || ghostty_terminal_grid_ref(s->t, last, &part.end) != GHOSTTY_SUCCESS ||
+        ghostty_formatter_terminal_new(NULL, &f, s->t) != GHOSTTY_SUCCESS || ghostty_formatter_set(f, GHOSTTY_FORMATTER_OPT_SELECTION, &part) != GHOSTTY_SUCCESS ||
         ghostty_formatter_set(f, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrap) != GHOSTTY_SUCCESS) goto error;
     GhosttyResult query = ghostty_formatter_format_buf(f, NULL, 0, &needed);
     if (query != GHOSTTY_OUT_OF_SPACE && query != GHOSTTY_SUCCESS) goto error;
-    // NULL is an explicit too-large result; never allocate or return a partial copy.
+    jlong n = (jlong)needed;
+    (*e)->SetLongArrayRegion(e, size, 0, 1, &n);
     if (needed > (size_t)limit) goto done;
     if (needed) {
         buf = malloc(needed);
@@ -187,11 +242,102 @@ JNIEXPORT jbyteArray JNICALL Java_com_goreecloud_terminal_engine_Native_snapshot
     if (result && needed) (*e)->SetByteArrayRegion(e, result, 0, (jsize)needed, (const jbyte *)buf);
     goto done;
 error:
-    fail(e, "the terminal snapshot could not be read");
+    fail(e, "the text of the terminal could not be read");
 done:
     free(buf);
     ghostty_formatter_free(f);
     return result;
+}
+
+// Picks the word at a place that is seen. False if there is none.
+JNIEXPORT jboolean JNICALL Java_com_goreecloud_terminal_engine_Native_pick(JNIEnv *e, jclass c, jlong h, jint x, jint y) {
+    (void)e; (void)c;
+    struct term *s = of(h);
+    GhosttyTerminalSelectWordOptions o = GHOSTTY_INIT_SIZED(GhosttyTerminalSelectWordOptions);
+    GhosttySelection v = {0};
+    return x >= 0 && y >= 0 && ghostty_terminal_grid_ref(s->t, point(GHOSTTY_POINT_TAG_VIEWPORT, (uint32_t)x, (uint32_t)y), &o.ref) == GHOSTTY_SUCCESS &&
+        ghostty_terminal_select_word(s->t, &o, &v) == GHOSTTY_SUCCESS && pick_between(s, &v);
+}
+JNIEXPORT jboolean JNICALL Java_com_goreecloud_terminal_engine_Native_pickAll(JNIEnv *e, jclass c, jlong h) {
+    (void)e; (void)c;
+    GhosttySelection v = {0};
+    return ghostty_terminal_select_all(of(h)->t, &v) == GHOSTTY_SUCCESS && pick_between(of(h), &v);
+}
+// Moves one end of what is picked to a place that is seen.
+JNIEXPORT jboolean JNICALL Java_com_goreecloud_terminal_engine_Native_pickMove(JNIEnv *e, jclass c, jlong h, jboolean end, jint x, jint y) {
+    (void)e; (void)c;
+    struct term *s = of(h);
+    GhosttyTrackedGridRef r = end ? s->to : s->from;
+    return r && x >= 0 && y >= 0 && s->on == screen_of(s->t) && ghostty_tracked_grid_ref_set(r, s->t, point(GHOSTTY_POINT_TAG_VIEWPORT, (uint32_t)x, (uint32_t)y)) == GHOSTTY_SUCCESS;
+}
+// out gets column and row of the earlier end, column and row of the later one, and 1 if the person moved them past each other.
+JNIEXPORT jboolean JNICALL Java_com_goreecloud_terminal_engine_Native_picked(JNIEnv *e, jclass c, jlong h, jintArray out) {
+    (void)c;
+    GhosttyPointCoordinate a, b; bool swapped;
+    if (!ends(of(h), &a, &b, &swapped)) return JNI_FALSE;
+    jint n[5] = { a.x, (jint)a.y, b.x, (jint)b.y, swapped };
+    (*e)->SetIntArrayRegion(e, out, 0, 5, n);
+    return JNI_TRUE;
+}
+JNIEXPORT void JNICALL Java_com_goreecloud_terminal_engine_Native_unpick(JNIEnv *e, jclass c, jlong h) { (void)e; (void)c; unpick(of(h)); }
+
+// What to look for, as UTF-8. Null ends it and gives its memory back.
+JNIEXPORT void JNICALL Java_com_goreecloud_terminal_engine_Native_find(JNIEnv *e, jclass c, jlong h, jbyteArray words) {
+    (void)c;
+    struct term *s = of(h);
+    if (!words) { ghostty_search_free(s->search); s->search = NULL; return; }
+    if (!s->search && ghostty_search_new(NULL, &s->search, s->t) != GHOSTTY_SUCCESS) { s->search = NULL; fail(e, "no memory for a search"); return; }
+    jsize len = (*e)->GetArrayLength(e, words);
+    jbyte *p = (*e)->GetByteArrayElements(e, words, NULL);
+    if (!p) return;
+    GhosttyString v = { (const uint8_t *)p, (size_t)len };
+    GhosttyResult r = ghostty_search_set(s->search, GHOSTTY_SEARCH_OPT_NEEDLE, &v);
+    (*e)->ReleaseByteArrayElements(e, words, p, JNI_ABORT);
+    if (r != GHOSTTY_SUCCESS) fail(e, "the search could not begin");
+}
+// Goes to an older place where it was found, or with newer to a later one, and moves the view there. out gets which one it is, counted
+// from the first, how many there are, its row, and how many rows there are. False if it was found nowhere.
+JNIEXPORT jboolean JNICALL Java_com_goreecloud_terminal_engine_Native_step(JNIEnv *e, jclass c, jlong h, jboolean newer, jlongArray out) {
+    (void)c;
+    struct term *s = of(h);
+    size_t at = 0, count = 0; GhosttySelection v = {0}; GhosttyPointCoordinate p = {0};
+    if (!s->search || ghostty_search_run(s->search) != GHOSTTY_SUCCESS) return JNI_FALSE;
+    if ((newer ? ghostty_search_select_prev(s->search) : ghostty_search_select_next(s->search)) != GHOSTTY_SUCCESS ||
+        ghostty_search_get(s->search, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &count) != GHOSTTY_SUCCESS || !count ||
+        ghostty_search_get(s->search, GHOSTTY_SEARCH_DATA_SELECTED_INDEX, &at) != GHOSTTY_SUCCESS || at >= count ||
+        ghostty_search_get(s->search, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &v) != GHOSTTY_SUCCESS ||
+        ghostty_terminal_point_from_grid_ref(s->t, &v.start, GHOSTTY_POINT_TAG_SCREEN, &p) != GHOSTTY_SUCCESS) return JNI_FALSE;
+    jlong n[4] = { (jlong)(count - at), (jlong)count, p.y, total_rows(s->t) };
+    (*e)->SetLongArrayRegion(e, out, 0, 4, n);
+    return JNI_TRUE;
+}
+// The places that are seen, five numbers each: column and row of the first letter, column and row of the last, and 1 for the one that was gone to.
+JNIEXPORT jint JNICALL Java_com_goreecloud_terminal_engine_Native_found(JNIEnv *e, jclass c, jlong h, jintArray out) {
+    (void)c;
+    struct term *s = of(h);
+    if (!s->search || ghostty_search_feed(s->search) != GHOSTTY_SUCCESS) return 0;
+    GhosttySelectionBuffer all = {0};
+    GhosttyResult r = ghostty_search_get(s->search, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &all);
+    if (r != GHOSTTY_OUT_OF_SPACE || !all.len || !(all.ptr = calloc(all.len, sizeof *all.ptr))) return 0;
+    all.cap = all.len;
+    GhosttySelection here = {0}; GhosttyPointCoordinate ha = {0}; bool has = false;
+    GhosttyTerminalScrollbar bar = {0}; uint16_t rows = 0;
+    ghostty_terminal_get(s->t, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &bar);
+    ghostty_terminal_get(s->t, GHOSTTY_TERMINAL_DATA_ROWS, &rows);
+    has = ghostty_search_get(s->search, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &here) == GHOSTTY_SUCCESS &&
+        ghostty_terminal_point_from_grid_ref(s->t, &here.start, GHOSTTY_POINT_TAG_SCREEN, &ha) == GHOSTTY_SUCCESS;
+    jint n = 0, most = (*e)->GetArrayLength(e, out) / 5;
+    if (ghostty_search_get(s->search, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &all) == GHOSTTY_SUCCESS)
+        for (size_t i = 0; i < all.len && n < most; i++) {
+            GhosttyPointCoordinate a, b;
+            if (ghostty_terminal_point_from_grid_ref(s->t, &all.ptr[i].start, GHOSTTY_POINT_TAG_SCREEN, &a) != GHOSTTY_SUCCESS ||
+                ghostty_terminal_point_from_grid_ref(s->t, &all.ptr[i].end, GHOSTTY_POINT_TAG_SCREEN, &b) != GHOSTTY_SUCCESS ||
+                b.y < bar.offset || a.y >= bar.offset + rows) continue;
+            jint v[5] = { a.x, (jint)a.y, b.x, (jint)b.y, has && ha.x == a.x && ha.y == a.y };
+            (*e)->SetIntArrayRegion(e, out, n++ * 5, 5, v);
+        }
+    free(all.ptr);
+    return n;
 }
 
 // One frame, for the screen to draw. The buffer holds 32-bit numbers:

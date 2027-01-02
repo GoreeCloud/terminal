@@ -139,6 +139,49 @@ class EngineTest {
             assertFalse(copy.contains('\u001b'))
         }
 
+    @Test fun picksTextAndKeepsItWhileMoreIsPrinted() = shell("printf 'NAMES STATUS\\ndrive up six days\\nsearch up\\n'; read x; for i in 1 2 3 4 5 6 7 8 9; do echo line\$i; done; sleep 30", cols = 30, rows = 5).use { s ->
+        until("the text") { s.lines().any { it == "search up" } }
+        assertFalse("nothing is there", s.pick(25, 3)); assertNull(s.text(Session.Part.PICKED))
+        assertTrue(s.pick(1, 1)); assertEquals("drive", s.text(Session.Part.PICKED))
+        s.pickMove(later = true, x = 5, y = 2); assertEquals("drive up six days\nsearch", s.text(Session.Part.PICKED))
+        // Past the other end: the person goes back to the line above.
+        s.pickMove(later = true, x = 6, y = 0); assertEquals("STATUS\nd", s.text(Session.Part.PICKED)); s.pickMove(later = true, x = 5, y = 2)
+        val looks = Session.Looks(); val f = Frame(); s.draw(f, null, looks); assertTrue(looks.any); assertEquals(listOf(0, 1, 5, 2, 0), looks.picked.toList())
+        s.type("\n"); until("more lines") { s.lines().any { it == "line9" } }
+        assertEquals("it moved with its text", "drive up six days\nsearch", s.text(Session.Part.PICKED))
+        assertTrue(s.pickAll()); assertTrue(s.text(Session.Part.PICKED)!!.let { it.startsWith("NAMES") && it.endsWith("line9") })
+        s.unpick(); assertNull(s.text(Session.Part.PICKED)); s.draw(f, null, looks); assertFalse(looks.any)
+    }
+    @Test fun keepsTheTextInSightWhenTheScreenGetsLowerWhileFinding() = shell("printf 'one\\ntwo needle\\nthree\\nfour needle\\nfive\\n'; sleep 30", cols = 40, rows = 20).use { s ->
+        until("the text") { s.lines().any { it == "five" } }
+        s.find("needle"); assertEquals(2, s.step(newer = false)?.at); assertEquals(1, s.step(newer = false)?.at)
+        s.resize(40, 12, 400, 240); assertEquals(listOf("one", "two needle", "three", "four needle", "five"), s.lines().take(5))
+        val h = s.refind()!!; assertEquals("the same place as before", listOf(1, 2, 2), listOf(h.at, h.of, h.row)); assertNull("only once", s.refind())
+        s.resize(40, 8, 400, 160); assertEquals("the next step goes on from there", 2, s.step(newer = true)?.at); assertEquals("one", s.lines().first())
+        s.find(null); s.resize(40, 12, 400, 240); assertNull(s.refind())
+    }
+    @Test fun findsWordsInEverythingThatIsKept() = shell("i=0; while [ \$i -lt 300 ]; do i=\$((i+1)); case \$i in 7|150|290) echo \"\$i Time-Out here\";; *) echo \"\$i nothing\";; esac; done; sleep 30", cols = 40, rows = 10).use { s ->
+        until("the end") { s.lines().any { it == "300 nothing" } }
+        s.find("time-out"); val a = s.step(newer = false)!!; assertEquals("the newest first", listOf(3, 3, 290), listOf(a.at, a.of, a.row)); assertTrue("it is shown", s.lines().any { it == "290 Time-Out here" })
+        val b = s.step(newer = false)!!; assertEquals(listOf(2, 150), listOf(b.at, b.row)); assertTrue(s.lines().any { it == "150 Time-Out here" })
+        val looks = Session.Looks(); val f = Frame(); s.draw(f, null, looks); assertEquals(1, looks.hits); assertEquals(listOf(4, 149, 11, 149, 1), looks.found.take(5))
+        assertEquals(3, s.step(newer = true)!!.at); assertEquals("around the end", 1, s.step(newer = true)!!.at); assertTrue(s.lines().any { it == "7 Time-Out here" })
+        s.find("not there"); assertNull(s.step(newer = false)); s.find(null); assertNull(s.step(newer = false)); s.draw(f, null, looks); assertEquals(0, looks.hits)
+    }
+    @Test fun aLineThatWasBrokenIsFoundAndCopiedWhole() = shell("printf 'aaaaaaaaaaaaaaaaNEEDLEbbbb\\nend\\n'; sleep 30", cols = 20, rows = 6).use { s ->
+        until("the end") { s.lines().any { it == "end" } }
+        s.find("needle"); assertEquals(1, s.step(newer = false)?.at); s.pick(3, 0); assertEquals("aaaaaaaaaaaaaaaaNEEDLEbbbb", s.text(Session.Part.PICKED)); assertEquals("aaaaaaaaaaaaaaaaNEEDLEbbbb\nend", s.text(Session.Part.SEEN))
+    }
+    @Test fun copiesTheLastCommandAndKnowsAProgramThatFillsTheScreen() = shell("m() { printf \"\\033]133;\$1\\007\"; }; m A; printf '> '; m B; printf 'ls -a\\n'; m C; printf 'one\\ntwo\\n'; m 'D;0'; m A; printf '> '; read x; printf '\\033[?1049h\\033[Hfull\\n'; sleep 30", cols = 30, rows = 8).use { s ->
+        until("the command") { s.results().any { it.second.isNotEmpty() } && s.lines().count { it.startsWith(">") } == 2 }
+        assertEquals("> ls -a\none\ntwo", s.last()!!.second); assertFalse(s.filled)
+        s.type("\n"); until("the other screen") { s.filled }; assertNull(s.last()); until("its text") { s.text(Session.Part.SEEN) == "full" }
+        try { s.text(Session.Part.ALL); fail("the text before was not out of reach") } catch (_: IllegalStateException) {}
+    }
+    @Test fun theEndOfALongTextIsMadeOfWholeLines() {
+        assertEquals("abc", Session.end("abc", 3)); assertEquals("cc\ndd", Session.end("aa\nbb\ncc\ndd", 5)); assertEquals("cc\ndd", Session.end("aa\nbb\ncc\ndd", 6)); assertEquals("dd", Session.end("aa\nbb\ncc\ndd", 4))
+        assertEquals("only whole letters", "\u6f22", Session.end("\u6f22\u6f22", 5))
+    }
     @Test fun targetsTheCurrentAndroid() {
         val c = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(37, c.applicationInfo.targetSdkVersion)

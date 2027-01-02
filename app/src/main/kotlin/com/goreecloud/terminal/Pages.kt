@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,9 +17,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import com.goreecloud.terminal.data.Saved
 import com.goreecloud.terminal.files.Check
 import com.goreecloud.terminal.files.Mistake
@@ -69,6 +74,8 @@ class Nav {
     val pages = mutableStateListOf<Page>()
     var here by mutableStateOf<Desk.Open?>(null)
     var list by mutableStateOf(false)
+    /** What is to be written into a file, while the person chooses a place for it in Android's own picker. */
+    var keeping: Pair<String, (Boolean) -> Unit>? = null
     /** What came of an OpenSSH file. */
     var brought by mutableStateOf<String?>(null)
 
@@ -106,7 +113,14 @@ private fun Page(desk: Desk, nav: Nav, asks: Asks) {
     }
 }
 /** What only an activity can do. */
-interface Asks { fun notices(); /** [then] only comes after a yes. */ fun camera(then: () -> Unit); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String) }
+interface Asks { fun notices(); /** [then] only comes after a yes. */ fun camera(then: () -> Unit); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String)
+    /** Puts what a server printed into the clipboard, marked as private. False if Android did not take it. */
+    fun clip(text: String): Boolean
+    /** Empties the clipboard. */
+    fun unclip()
+    /** Lets the person choose a place, and writes [text] there. [then] does not come if the person chose none. */
+    fun save(name: String, text: String, then: (Boolean) -> Unit)
+}
 
 private fun keyWords(desk: Desk) = when { desk.key?.asks == false -> "This phone, without asking"; else -> "This phone, asks for your fingerprint" }
 
@@ -155,7 +169,23 @@ private fun One(desk: Desk, nav: Nav, asks: Asks, o: Desk.Open, now: Long) {
         o.back -> ({ DotsReturn() })
         else -> null
     }
-    SessionScreen(name, o.says(now, false), line?.session, { nav.list = true }, { nav.go(Nav.Page.Details(o.computer.id)) }, s !is Line.State.Open, below) { view = it }
+    val session = line?.session; val scope = rememberCoroutineScope(); val take = remember(session) { session?.let { Taking(name, it, asks, scope) } }
+    DisposableEffect(take) { onDispose { take?.leave() } }
+    SideEffect { view?.let { v -> take?.view = v; v.onPick = { take?.onPicked(it) }; v.onCopy = { if (v.picking) take?.copyPicked() else take?.copyAll() }; v.onFind = { take?.find() }; v.onFit = { take?.fit() } } }
+    val mode = take?.mode ?: Taking.Mode.NONE
+    fun about() = nav.go(Nav.Page.Details(o.computer.id))
+    if (mode != Taking.Mode.NONE) BackHandler { take?.leave() }
+    if (take != null) { LaunchedEffect(take.words, mode) { delay(150); take.look() }; LaunchedEffect(take.note) { if (take.note != null) { delay(8000); take.note = null } } }
+    SessionScreen(name, o.says(now, false), session, { nav.list = true }, { if (take != null) take.menu() else about() }, s !is Line.State.Open,
+        if (take != null && (mode == Taking.Mode.PICK || mode == Taking.Mode.FIND)) ({ take.Below() }) else below, if (take != null && mode == Taking.Mode.FIND) ({ take.Head() }) else null,
+        if (take?.note != null) ({ take.Say() }) else null, if (take?.over == true) ({ take.Over(::about) { desk.close(o) } }) else null) { view = it }
+    // The keyboard makes room for the menu and comes back afterwards, if it was there.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0; var typed by remember { mutableStateOf(false) }; var before by remember { mutableStateOf(mode) }
+    LaunchedEffect(mode) {
+        if (before == Taking.Mode.NONE && mode != before) typed = typing
+        if (mode == Taking.Mode.NONE) { if (before != mode && typed) view?.let { it.requestFocus(); it.keyboard() } } else if (mode != Taking.Mode.FIND) view?.noKeyboard()
+        before = mode
+    }
     // Ready to type as soon as the server is there.
     LaunchedEffect(view, s is Line.State.Open, nav.list) { view?.let { if (s is Line.State.Open && !nav.list) { it.requestFocus(); it.keyboard() } else it.noKeyboard() } }
 }

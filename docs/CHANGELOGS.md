@@ -7,7 +7,11 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - 0.1.0-dev.3: two computers can be added at the same time. They go one after the other, and each question waits for its own answer. Before, the second question took the place of the first, which then hung for three minutes.
 - `gc-terminal add` always counts its 5 minutes in the time zone of the computer, like the SSH server does.
 - 0.1.0-dev.3: OpenSSH 10.7p2 takes the place of 10.6p2. It repairs many faults. The gravest one in the client could not be reached in this app.
-- The engine can give the whole text of a session at once, up to 256 KB, without changing the view or the clipboard. No button uses it yet: copying waits for its drawing.
+- The engine can give the whole text of a session at once, up to 256 KB, without changing the view or the clipboard.
+- 0.1.0-dev.4: the menu of a session. It copies all text, what is on the screen, or the last command. Text can also be picked by hand, after holding a word or from the menu. What is copied is plain text and marked as private, so Android hides its preview.
+- 0.1.0-dev.4: more than 256 KB is not copied in silence. The app says how much it is, and offers to save all of it as a file, or to copy the end.
+- 0.1.0-dev.4: words can be found in everything that a session still has, from the newest place on.
+- 0.1.0-dev.4: with a real keyboard, Ctrl+Shift+C copies and Ctrl+Shift+F finds.
 - Test only: the setup test waits for the button "Open" before it taps. On a slow emulator it tapped "Open Home Server" instead, and then waited for the wrong computer.
 - 0.1.0-dev.3: on a small screen with the keyboard open, the picture on the password screen makes room, so that both buttons can be seen.
 - 0.1.0-dev.3: nothing that is typed in the app is offered to the password manager of the phone. Before, Bitwarden asked whether it may keep a password that Terminal promises to forget. Found on a real phone, because an emulator has no password manager.
@@ -44,6 +48,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.13 |
+| Internal document revision | rev.14 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-01T20:55:00+00:00 |
+| Last edited | 2027-01-02T00:10:00+00:00 |

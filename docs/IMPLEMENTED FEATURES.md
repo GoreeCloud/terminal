@@ -4,7 +4,7 @@ There is a first preview for my own phone, and no release. It covers most of ste
 
 ## The app
 
-84 of 84 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
+The tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
 
 - **One tap to log in:** a list of saved computers, and the same computers on the app's icon when it is held.
 - **Adding a computer:** with its address and a user name, by pasting an `ssh` line, from an OpenSSH settings file, or by scanning a code.
@@ -14,12 +14,15 @@ There is a first preview for my own phone, and no release. It covers most of ste
 - **A key that asks:** Android wants the fingerprint or the screen lock for each login. The protected part of the phone enforces it. Without a screen lock, the key does not ask, and the app says so.
 - **Coming back:** a lost signal is noticed, and the app reconnects by itself. With tmux on the server, the work goes on meanwhile. A key that asks can only be used while the app is on the screen, so then it waits for that.
 - **Open sessions go on** while another app is used or the screen is off. A notification says how many are open, not where.
+- **Copying:** all text that a session still has, what is on the screen, the last command with its answer, or text picked by hand. Lines that the screen broke come out whole. More than 256 KB goes into a file, or only its end is copied. Nothing is copied without a tap, and a server can't read or change the clipboard.
+- **Finding:** words in everything that a session still has. Small and large letters from a to z are the same.
 - **Files:** folders of a computer, a search in the folder, new files, and a session that starts in a folder.
 - **Editor:** line numbers, colors, undo, indent keys, search, marks at changed lines, and a check of YAML and JSON while writing. A mistake is explained and often mended. A change by someone else is never overwritten without asking.
 
 ### Not there yet
-- Logging in with a password each time, keys from elsewhere, jump hosts, port forwarding, search in the output, copying from a session, settings, setup, tips and widgets.
+- Logging in with a password each time, keys from elsewhere, jump hosts, port forwarding, settings, setup, tips and widgets.
 - The result beside a command does not appear in a session that tmux keeps, because tmux does not pass the marks on.
+- In a session that tmux keeps, only what is on the screen can be copied and found. tmux keeps the older lines on the server, and the app does not ask for them yet. The last command is not offered there either.
 - The setting "This is production" is saved, but nothing asks yet.
 - Wi-Fi, a mobile network, long use and the battery are not tested. The fingerprint question is not tested automatically.
 
@@ -74,6 +77,6 @@ The icon in four versions and ten drawings were approved on December 26, 2026, a
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-28T02:14:35+00:00 |
+| Last edited | 2027-01-02T00:10:00+00:00 |
