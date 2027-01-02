@@ -58,6 +58,8 @@ Checked on January 1, 2027.
 - **OpenSSH 10.7p2:** no open problem found. It repairs many faults of 10.6p2. The gravest one in the client needs a shared connection in "proxy" mode. The app never shares connections (`ControlMaster no`), so 10.6p2 was not open to it here.
 - **OpenSSL 3.5.10:** three problems of low severity were published on December 22, 2026, and no newer release was found. CVE-2026-95690 is in DTLS and CVE-2026-120664 is in RFC 3779. Neither is used by OpenSSH. CVE-2026-121481 needs a very large text for `EVP_EncodeBlock`. CVE-2026-72896 followed on December 29: AES-CCM can use a number twice. OpenSSH has no cipher with CCM. Update when 3.5.11 appears.
 - **libghostty-vt 1.1.0:** contains the repairs for the four problems in the library that Ghostty published on October 27, 2026. OSV still names two old ones for it, CVE-2024-56803 and CVE-2026-26982. They were in the Ghostty app, and were repaired in its versions 1.0.1 and 1.3.0.
+- **PRoot, talloc and XZ for Java:** checked on January 2, 2027. OSV names no problem for them. It knows PRoot and talloc only as packages of Debian, so their own pages are looked at by hand once a month.
+- **Debian:** the packages inside get their repairs from Debian, with `sudo apt update` and `sudo apt upgrade`. An update of the app does not replace a Debian that is already unpacked.
 - **ZXing core 3.5.4 and CameraX 1.7.0:** none in the OSV database. The words of a code are checked before anything is done with them.
 - **Debian:** the packages are as old as the day above until the person runs `apt upgrade`. The app does not do that by itself yet.
 - **PRoot, talloc 2.6.0 and XZ for Java 1.10:** not checked against the OSV database yet.

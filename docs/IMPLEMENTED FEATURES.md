@@ -4,7 +4,7 @@ There are two separate apps, each with a first preview for my own phone. There i
 
 ## GoreeCloud Terminal
 
-The command line on the phone itself.
+The command line on the phone itself. 28 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17. They add real packages from Debian, log in to a throwaway server with `ssh`, and use the whole app like a person. I wrote and ran them myself.
 
 - **A real Debian 13** that the first start unpacks from the app, without the internet. Git, Python, SSH, nano, tmux, jq and more are there from the start.
 - **Root inside:** `su` and `sudo` ask in the app and show the command. Root has its own tab with a red ring. The phone is not rooted.
