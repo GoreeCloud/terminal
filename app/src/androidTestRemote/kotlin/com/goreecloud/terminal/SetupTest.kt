@@ -57,7 +57,12 @@ class SetupTest {
             run("grep -c . ~/.ssh/authorized_keys", "2"); main { desk.close(desk.open.last()) }
             // A server that knows another one. It asks for the password of its own key, and the phone passes the question on.
             main { desk.save(Saved(0, "Home Server", Computer(host, port, "tester"))) { desk.connect(it).also(nav::to) } }; open("tester")
-            Finger.waits("It knows one more computer"); Finger.sizes("ready"); assertTrue(Finger.says("cloud@$host")); val other = main { desk.open.last().others.single() }; assertTrue("it says how it recognizes the other one", "ssh-ed25519" in other.keys)
+            Finger.waits("It knows one more computer"); Finger.sizes("ready")
+            // On a short window the heading can be visible while the computer row is below the scroll.
+            assertTrue("the discovered computer can be reached", Finger.reach("Add").isVisibleToUser)
+            until("the discovered address is visible on the screen") { Finger.nodes().any { it.isVisibleToUser && (it.text?.contains("cloud@$host") == true || it.contentDescription?.contains("cloud@$host") == true) } }
+            Finger.sizes("ready after scrolling")
+            val other = main { desk.open.last().others.single() }; assertTrue("it says how it recognizes the other one", "ssh-ed25519" in other.keys)
             Finger.press("Add"); Finger.waits("Home Server asks", 60); assertTrue(Finger.says("id_cloud")); Finger.picture("app-asks"); Finger.write("passphrase", "wrong"); Finger.press("Go on"); Finger.waits("Home Server asks again", 60); Finger.write("passphrase", "open sesame"); Finger.press("Go on")
             until("Cloud Server is in: ${main { other.state to other.says }}", 60) { main { other.state == Desk.Other.State.IN } }
             // The screen follows a moment later. Until then, the only button with this word is "Open Home Server".
