@@ -51,7 +51,7 @@ fun Sidebar(open: List<Entry>, computers: List<Entry>, close: (() -> Unit)?, new
             .pointerInput(Unit) { detectTapGestures {} }.semantics { paneTitle = "Sessions and computers" }.padding(14.dp, 22.dp, 14.dp, 14.dp), Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp)) { Drawing(108f, 108f, null) { box(0f, 0f, 108f, 108f, 26f, Ink.button); stroke("M25 30 50 54 25 78", Ink.white, 14f); box(64f, 23f, 25f, 62f, 6f, Ink.amber) } }
+            Box(Modifier.size(40.dp)) { Drawing(108f, 108f, null) { box(0f, 0f, 108f, 108f, 26f, Ink.amber); stroke("M20 47 39 66 20 85", Ink.button, 12f); box(61f, 49f, 16f, 40f, 5f, Color.White); stroke("M57 35.5A14 14 0 0 1 81 35.5M48 27.5A26 26 0 0 1 90 27.5", Color.White, 6.5f) } }
             Title("Terminal Remote", size = 22.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) { if (open.isNotEmpty()) Part("Open now", open); if (computers.isNotEmpty()) Part("Computers", computers) }

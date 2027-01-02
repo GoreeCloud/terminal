@@ -1,4 +1,4 @@
-<img src="docs/design/icon.svg" width="96" alt="GoreeCloud Terminal icon: a prompt and its cursor">
+<img src="docs/design/icon.svg" width="96" alt="GoreeCloud Terminal icon: a prompt and its cursor"> <img src="docs/design/icon-remote.svg" width="96" alt="GoreeCloud Terminal Remote icon: a prompt whose cursor sends a signal">
 
 # GoreeCloud Terminal
 
@@ -87,6 +87,6 @@ Termux, Termius, ConnectBot, JuiceSSH, Ghostty and OpenSSH belong to their maker
 | Document control | Value |
 | --- | --- |
 | Status | First preview of Terminal Remote |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-02T01:25:00+00:00 |
+| Last edited | 2027-01-02T03:00:00+00:00 |
