@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.goreecloud.terminal.lines
 import com.goreecloud.terminal.report
 import com.goreecloud.terminal.until
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +28,8 @@ class DebianTest {
     private fun me(script: String) = run(Debian.Who.ME, script); private fun root(script: String) = run(Debian.Who.ROOT, script)
     private fun <T> main(what: () -> T): T { var r: T? = null; tool.runOnMainSync { r = what() }; @Suppress("UNCHECKED_CAST") return r as T }
 
+    // A tab that is left open would be there in the next test.
+    @After fun end() { main { app.tabs.closeAll(); app.tabs.ask = null } }
     @Before fun begin() {
         if (d.state is Debian.State.Ready) return
         val t = System.nanoTime(); main { app.tabs.start() }; until({ "Debian is ready, it is ${d.state}" }, 240) { d.state is Debian.State.Ready || d.state is Debian.State.Failed }
@@ -49,7 +52,8 @@ class DebianTest {
     @Test fun g_goesBackToACopy() {
         root("echo before > /etc/state"); me("echo mine > ~/keep.txt"); val t = System.nanoTime(); assertTrue(d.keep()); report("copied after ${(System.nanoTime() - t) / 1_000_000} ms, ${File(app.filesDir, "kept/debian.tar.gz").length() / 1_000_000} MB")
         root("echo after > /etc/state; /usr/bin/apt-get -qq -y remove hello"); me("echo newer > ~/keep.txt")
-        assertTrue(d.back()); assertEquals("before", root("cat /etc/state").second); assertEquals("the home folder stays", "newer", me("cat ~/keep.txt").second); assertEquals(0, root("hello > /dev/null").first); assertEquals(0 to "ok", root("dpkg --audit; git --version > /dev/null && echo ok"))
+        // As the app does it. It listens in the new folder afterwards.
+        var ok: Boolean? = null; main { app.tabs.back { ok = it } }; until("it is back", 240) { ok != null }; assertEquals(true, ok); until("a tab again") { app.tabs.open.size == 1 }; main { app.tabs.closeAll() }; assertEquals("before", root("cat /etc/state").second); assertEquals("the home folder stays", "newer", me("cat ~/keep.txt").second); assertEquals(0, root("hello > /dev/null").first); assertEquals(0 to "ok", root("dpkg --audit; git --version > /dev/null && echo ok"))
     }
     @Test fun h_tabsSayWhereTheyAre() {
         val tabs = app.tabs; val t = main { tabs.new() }!!
