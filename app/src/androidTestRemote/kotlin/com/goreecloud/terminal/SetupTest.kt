@@ -57,8 +57,13 @@ class SetupTest {
             run("grep -c . ~/.ssh/authorized_keys", "2"); main { desk.close(desk.open.last()) }
             // A server that knows another one. It asks for the password of its own key, and the phone passes the question on.
             main { desk.save(Saved(0, "Home Server", Computer(host, port, "tester"))) { desk.connect(it).also(nav::to) } }; open("tester")
-            Finger.waits("It knows one more computer"); Finger.sizes("ready"); assertTrue(Finger.says("cloud@$host")); val other = main { desk.open.last().others.single() }; assertTrue("it says how it recognizes the other one", "ssh-ed25519" in other.keys)
-            Finger.press("Add"); Finger.waits("Home Server asks", 60); assertTrue(Finger.says("id_cloud")); Finger.picture("app-asks"); Finger.write("passphrase", "wrong"); Finger.press("Go on"); Finger.waits("Home Server asks again", 60); Finger.write("passphrase", "open sesame"); Finger.press("Go on")
+            Finger.waits("It knows one more computer"); Finger.sizes("ready")
+            // On a short window the heading can be visible while the computer row is below the scroll.
+            assertTrue("the discovered computer can be reached", Finger.reach("Add").isVisibleToUser)
+            until("the discovered address is visible on the screen") { Finger.nodes().any { it.isVisibleToUser && (it.text?.contains("cloud@$host") == true || it.contentDescription?.contains("cloud@$host") == true) } }
+            Finger.sizes("ready after scrolling")
+            val other = main { desk.open.last().others.single() }; assertTrue("it says how it recognizes the other one", "ssh-ed25519" in other.keys)
+            Finger.press("Add"); Finger.waits("Home Server asks", 60); Finger.waits("id_cloud"); Finger.picture("app-asks"); Finger.write("passphrase", "wrong"); Finger.press("Go on"); Finger.waits("Home Server asks again", 60); Finger.write("passphrase", "open sesame"); Finger.press("Go on")
             until("Cloud Server is in: ${main { other.state to other.says }}", 60) { main { other.state == Desk.Other.State.IN } }
             // The screen follows a moment later. Until then, the only button with this word is "Open Home Server".
             until("the button Open") { Finger.nodes().any { it.isClickable && Finger.words(it).split(" ").toSet() == setOf("Open") } }; Finger.picture("app-ready"); desk.known.forget(other.to.to); Finger.press("Open")
@@ -77,7 +82,7 @@ class SetupTest {
             val code = Code.read(text)!!; assertEquals("Code-Server", code.name); assertEquals(print, code.print); var asked = false; var came: Saved? = null; var no: String? = null
             main { desk.setup.pair(code, { asked = true }) { c, n -> came = c; no = n } }; until("the computer asks, there is ${screen()}, and $no", 60) { screen().any { "Let it in" in it } }; until("the phone knows that it asks", 10) { asked }; assertNull("nobody is in before the yes", came)
             type("y"); until("it is in, or $no", 60) { came != null || no != null }; assertEquals("Home Server", came?.name)
-            run("clear; grep -c nistp256 ~/.ssh/authorized_keys; grep -c once ~/.ssh/authorized_keys | sed s/0/none/", "none"); assertTrue(screen().any { it.trim() == "1" })
+            run("clear; grep -c nistp256 ~/.ssh/authorized_keys; grep -c once ~/.ssh/authorized_keys | sed s/0/none/", "none"); assertTrue("one key of a phone, there is ${screen()}", screen().any { it.trim() == "1" })
             var again: String? = null; main { desk.setup.pair(Code.read(text)!!, {}) { _, n -> again = n } }; until("the same code does not work again", 60) { again != null }; assertTrue(again, "used up" in again!!)
             // A code does not take the place of a key that this phone knows already. The known one stays.
             val place = code.places.first(); val before = HostKey("ssh-ed25519", ByteArray(51)); desk.known.accept(place, before); var stopped: String? = null

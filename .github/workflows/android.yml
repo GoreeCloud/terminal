@@ -1,11 +1,12 @@
 name: Android
+# GoreeCloud Terminal Remote. local.yml builds and tests GoreeCloud Terminal.
 # Changes to documents alone do not need a build.
 on:
   pull_request:
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "app/src/local/**", "app/src/androidTestLocal/**", "engines/local.*", "engines/debian/**", "ci/local.sh", ".github/workflows/local.yml"]
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "app/src/local/**", "app/src/androidTestLocal/**", "engines/local.*", "engines/debian/**", "ci/local.sh", ".github/workflows/local.yml"]
 permissions:
   contents: read
 concurrency:
@@ -54,8 +55,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with: { gradle-version: "9.5.0" }
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null'
-      - run: gradle :app:assembleDebug :app:assembleDebugAndroidTest
-      - run: gradle :app:assemblePreview :app:lintDebug || { grep -E '(Error|Warning):' app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/*.txt; exit 1; }
+      - run: gradle :app:assembleRemoteDebug :app:assembleRemoteDebugAndroidTest
+      - run: gradle :app:assembleRemotePreview :app:lintRemoteDebug || { grep -E '(Error|Warning):' app/build/intermediates/lint_intermediate_text_report/*/*/*.txt; exit 1; }
+      - name: Terminal Remote has nothing that runs commands on the phone
+        run: |
+          for a in app/build/outputs/apk/remote/*/*.apk; do
+            unzip -l "$a" | grep -iE ' (lib|assets)/.*(proot|loader|debian|inside/)' && { echo "$a has a part of the other app" >&2; exit 1; }
+            unzip -Z1 "$a" 'lib/*' | sed 's#.*/##' | sort -u | while read -r l; do case $l in libssh_client.so|libgcterminal.so|libterminalcore.so|libandroidx.graphics.path.so|libimage_processing_util_jni.so|libsurface_util_jni.so|libc++_shared.so) ;; *) echo "$a has an unknown library: $l" >&2; exit 1 ;; esac; done || exit 1
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: apk, path: "app/build/outputs/apk/**/*.apk", retention-days: 7 }
       - name: Start Android
@@ -72,7 +79,7 @@ jobs:
           timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: Run the proof against a disposable server
         run: |
-          PICTURES="$RUNNER_TEMP/pictures" ci/proof.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          PICTURES="$RUNNER_TEMP/pictures" ci/proof.sh app/build/outputs/apk/remote/debug/app-remote-debug.apk app/build/outputs/apk/androidTest/remote/debug/app-remote-debug-androidTest.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with: { name: pictures, path: "${{ runner.temp }}/pictures", if-no-files-found: ignore, retention-days: 7 }

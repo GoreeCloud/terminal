@@ -67,15 +67,15 @@ private object Deeds {
 }
 
 /** What lies over a session and leaves it dimmed. A tap beside it is the same as [leave], and so is the way back. */
-@Composable private fun Over(title: String, leave: () -> Unit, inner: @Composable () -> Unit) = Box(Modifier.fillMaxSize().background(Color(0x9E121316)).pointerInput(leave) { detectTapGestures { leave() } }) {
+@Composable internal fun Over(title: String, leave: () -> Unit, inner: @Composable () -> Unit) = Box(Modifier.fillMaxSize().background(Color(0x9E121316)).pointerInput(leave) { detectTapGestures { leave() } }) {
     Column(Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(RoundedCornerShape(36.dp)).background(Ink.raised).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(24.dp, 24.dp, 24.dp, 12.dp), Arrangement.spacedBy(14.dp)) { inner() }
 }
 /** The choice that most people want. */
-@Composable private fun Lead(sign: String, name: String, value: String, press: () -> Unit) =
+@Composable internal fun Lead(sign: String, name: String, value: String, press: () -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(26.dp)).background(Ink.amber).clickable(role = Role.Button, onClick = press).padding(20.dp, 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Sign(sign, Ink.onAmber, 26.dp, 2f); Column(Modifier.weight(1f)) { Words(name, size = 17.sp, color = Ink.onAmber, weight = FontWeight.SemiBold, high = 1.3f); Words(value, size = 13.sp, color = Color(0xFF4A2A00), high = 1.4f) }
     }
-@Composable private fun Deed(sign: String, name: String, value: String? = null, first: Boolean = false, press: () -> Unit) = Column {
+@Composable internal fun Deed(sign: String, name: String, value: String? = null, first: Boolean = false, press: () -> Unit) = Column {
     if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.sheet))
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = Role.Button, onClick = press).padding(4.dp, 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Sign(sign); Column(Modifier.weight(1f)) { Words(name, weight = FontWeight.SemiBold, high = 1.3f); if (value != null) Words(value, size = 13.sp, color = Ink.quiet, high = 1.4f) }
@@ -85,9 +85,9 @@ private object Deeds {
 /** What the menu of a session leads to. */
 class Deal(val all: () -> Unit, val seen: () -> Unit, val last: () -> Unit, val pick: () -> Unit, val find: () -> Unit, val about: () -> Unit, val end: () -> Unit, val leave: () -> Unit)
 
-/** The approved drawing "The menu of a session" (docs/design/copy.png). [all] is null while the lines are counted. While a program is [filled], there is no more than what is [seen]. [last] is null if the shell does not say where a command begins. */
+/** The approved drawing "The menu of a session" (docs/design/copy.png). [all] is null while the lines are counted. While a program is [filled], there is no more than what is [seen]. [last] is null if the shell does not say where a command begins. [about] says what there is to know about a computer, if there is a page for it. */
 @Composable
-fun SessionMenu(name: String, all: Amount?, filled: Boolean, seen: Amount?, last: String?, deal: Deal) = Over("Menu of this session", deal.leave) {
+fun SessionMenu(name: String, about: String?, all: Amount?, filled: Boolean, seen: Amount?, last: String?, deal: Deal) = Over("Menu of this session", deal.leave) {
     Title("What do you need?", size = 26.sp)
     val some = seen?.lines() ?: "What is on the screen"
     if (filled) Lead(Deeds.SEEN, "Copy what you see", "$some. A program fills the screen, so the text before it is out of reach.", deal.seen)
@@ -97,7 +97,7 @@ fun SessionMenu(name: String, all: Amount?, filled: Boolean, seen: Amount?, last
         if (last != null) Deed(Deeds.LAST, "Copy the last command", "$last and its answer", press = deal.last)
         Deed(Deeds.PICK, "Pick text by hand", "Or hold a word in the session", first = filled, press = deal.pick)
         Deed(Lines.FIND, "Find in this session", press = deal.find)
-        Deed(Deeds.COMPUTER, "About $name", "Address, key and files", press = deal.about)
+        if (about != null) Deed(Deeds.COMPUTER, "About $name", about, press = deal.about)
         Deed(Lines.CLOSE, "End this session", press = deal.end)
     }
 }

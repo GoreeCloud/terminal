@@ -12,6 +12,8 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 - 0.1.0-dev.4: more than 256 KB is not copied in silence. The app says how much it is, and offers to save all of it as a file, or to copy the end.
 - 0.1.0-dev.4: words can be found in everything that a session still has, from the newest place on.
 - 0.1.0-dev.4: with a real keyboard, Ctrl+Shift+C copies and Ctrl+Shift+F finds.
+- **GoreeCloud Terminal 0.1.0-dev.1:** the first version of the app for the phone itself, with a Debian, a root of its own inside the app, tabs, tools from Debian, `ssh`, and a copy to go back to.
+- Terminal Remote 0.1.0-dev.7: nothing new to see. It now shares its terminal with the other app, and its build checks that it has nothing that runs commands on the phone.
 - 0.1.0-dev.6: Terminal Remote has an icon of its own, a prompt whose cursor sends a signal, on amber. Terminal keeps the graphite one.
 - 0.1.0-dev.5: the app now has its right name, Terminal Remote. There will be two separate apps. Saved computers and the key stay, because Android still knows it by the same name. GoreeCloud Terminal, the command line on the phone itself, is another app and not begun.
 - Test only: the setup test waits for the button "Open" before it taps. On a slow emulator it tapped "Open Home Server" instead, and then waited for the wrong computer.
@@ -50,6 +52,6 @@ No version is released. Previews for my own phone start with 0.1.0-dev.1.
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.16 |
+| Internal document revision | rev.17 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-02T03:00:00+00:00 |
+| Last edited | 2027-01-02T08:20:00+00:00 |

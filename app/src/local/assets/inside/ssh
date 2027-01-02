@@ -1,0 +1,10 @@
+#!/bin/bash
+# GoreeCloud Terminal: ssh. It tells the app where you are. The connection itself is Debian's own ssh.
+if [ -z "${GC_TAB:-}" ] || [ ! -t 1 ]; then exec /usr/bin/ssh "$@"; fi
+# Android 17 asks whether an app may see the network around it. Only the app can ask.
+if [ ! -e /run/terminal/near ]; then : > "/run/terminal/$GC_TAB.near"; for _ in $(seq 600); do [ -e /run/terminal/near ] && break; sleep 0.1; done; fi
+/usr/bin/ssh -o PermitLocalCommand=yes -o "LocalCommand=/etc/terminal/arrived %n" "$@"
+r=$?
+# An empty note says: back on the phone.
+: > "/run/terminal/$GC_TAB.on"
+exit "$r"

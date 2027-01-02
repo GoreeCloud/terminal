@@ -10,11 +10,19 @@
 5. Pasted text is shown before it runs when it has more than one line, hidden characters or a risky command.
 6. Passwords, tokens and keys never appear in logs, notifications, exports, sync, backups or bug reports.
 7. The app switcher shows no output. Screenshots follow the person's own setting.
-8. Every program in the package is built from pinned source. Nothing is downloaded and run.
+8. Every program in the package of Terminal Remote is built from pinned source. Nothing is downloaded and run. Terminal brings a Debian along that Debian has signed, and gets packages from there when the person asks for them.
 9. AI is off, sees only text that the person chose and checked, and can never run a command.
 10. Cryptography comes from OpenSSH and Android. This project never writes its own.
 11. A password for a server is used once, to put the key of the phone there. Terminal wipes it and saves it nowhere, and only types it after the server was recognized. The app stays out of the service of Android that fills in forms, so no password manager is offered what is typed here.
 12. A code from `gc-terminal add` holds a key that works once, for five minutes, and only to hand over a key. The server asks a person before it lets the phone in.
+
+## GoreeCloud Terminal
+1. Debian and everything in it lie in the app's own folder, and run as the app. Root inside is not root of the phone.
+2. Nothing becomes root in silence. `su` and `sudo` open a question in the app that shows the command, and root gets a tab of its own.
+3. A server can't ask for root or for anything else. The notes between Debian and the app are files, and not signs in the output.
+4. Packages need a good signature from Debian. Terminal adds no other source.
+5. Any program that runs inside can read the home folder and the keys in it. That is as on every computer. So only run what you trust.
+6. Another app can open Terminal, but can't give it a command.
 
 ## Permissions
 Network, notifications, servers in the network around the phone (from Android 17 on, asked for when such a server is opened), the fingerprint question, and a service that keeps open sessions alive. The camera, only while a code is scanned. Pictures are looked at in memory and never kept. Files on the phone are reached only through Android's own file picker. No root and no access to all files.
@@ -23,6 +31,14 @@ Network, notifications, servers in the network around the phone (from Android 17
 Tests cover a changed host key, a removed key, hostile escape sequences, hidden characters in pasted text, very long lines, a locked phone, a full disk, and a link that hides its real address.
 
 ## What is tested
+In GoreeCloud Terminal:
+- An archive that wants to write outside its folder, also through a link, is refused. So is a damaged one.
+- Root inside can't see other apps or shared files, and can't change the phone.
+- A package source without a good signature is refused.
+- `sudo` opens nothing by itself.
+
+In Terminal Remote:
+
 In the engine proof, on an emulator and on a real phone:
 - An unknown or changed host key ends the connection before anything is signed.
 - A key that the server does not know, and a person who says no, are refused.
@@ -51,6 +67,6 @@ Tell [GoreeCloud Support](https://github.com/GoreeCloud/support/security/advisor
 | Document control | Value |
 | --- | --- |
 | Status | Engine proof |
-| Internal document revision | rev.7 |
+| Internal document revision | rev.8 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-01T20:20:00+00:00 |
+| Last edited | 2027-01-02T08:20:00+00:00 |

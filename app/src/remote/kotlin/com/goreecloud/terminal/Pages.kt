@@ -75,7 +75,6 @@ class Nav {
     var here by mutableStateOf<Desk.Open?>(null)
     var list by mutableStateOf(false)
     /** What is to be written into a file, while the person chooses a place for it in Android's own picker. */
-    var keeping: Pair<String, (Boolean) -> Unit>? = null
     /** What came of an OpenSSH file. */
     var brought by mutableStateOf<String?>(null)
 
@@ -113,14 +112,7 @@ private fun Page(desk: Desk, nav: Nav, asks: Asks) {
     }
 }
 /** What only an activity can do. */
-interface Asks { fun notices(); /** [then] only comes after a yes. */ fun camera(then: () -> Unit); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String)
-    /** Puts what a server printed into the clipboard, marked as private. False if Android did not take it. */
-    fun clip(text: String): Boolean
-    /** Empties the clipboard. */
-    fun unclip()
-    /** Lets the person choose a place, and writes [text] there. [then] does not come if the person chose none. */
-    fun save(name: String, text: String, then: (Boolean) -> Unit)
-}
+interface Asks : Clip { fun notices(); /** [then] only comes after a yes. */ fun camera(then: () -> Unit); fun near(then: () -> Unit); fun pickSettings(); fun copy(text: String) }
 
 private fun keyWords(desk: Desk) = when { desk.key?.asks == false -> "This phone, without asking"; else -> "This phone, asks for your fingerprint" }
 

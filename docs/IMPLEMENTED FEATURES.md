@@ -1,10 +1,29 @@
 # Implemented features
 
-There are two separate apps. All of this belongs to **Terminal Remote**, the app for other computers. Nothing of **Terminal**, the command line on the phone itself, is built yet.
+There are two separate apps, each with a first preview for my own phone. There is no release.
 
-There is a first preview for my own phone, and no release. It covers most of step 2 of the [roadmap](ROADMAP.md).
+## GoreeCloud Terminal
 
-## The app
+The command line on the phone itself. 28 tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17. They add real packages from Debian, log in to a throwaway server with `ssh`, and use the whole app like a person. I wrote and ran them myself.
+
+- **A real Debian 13** that the first start unpacks from the app, without the internet. Git, Python, SSH, nano, tmux, jq and more are there from the start.
+- **Root inside:** `su` and `sudo` ask in the app and show the command. Root has its own tab with a red ring. The phone is not rooted.
+- **Tabs** that go on while another app is used. The header shows the folder, or the server that `ssh` has reached.
+- **Tools:** twelve that are often needed, and a search in all of Debian. A bar shows how far it is, also for `apt` in a tab.
+- **A copy to go back to:** everything but the home folder is kept and brought back with a tap.
+- **Copying, picking and finding**, as in Terminal Remote.
+- The result of each command stands beside it.
+
+### Not there yet
+- Files of the phone, such as Downloads, can't be reached. Backup, settings, tips and widgets are missing, and so are the editor and the Docker view.
+- Android ends background programs when an app has more than about 32. That is not handled yet.
+- Programs that want to read how busy the phone is, such as `top`, see little, because Android hides it.
+- Files that root gives to another user inside keep that only for the programs, and not for good.
+- Updates of Debian are up to the person: `sudo apt update`, then `sudo apt upgrade`.
+
+## Terminal Remote
+
+The app for other computers. It covers most of step 2 of the [roadmap](ROADMAP.md).
 
 The tests pass on an emulator with Android 16 and on a OnePlus N200 with Android 17, against a throwaway server. I wrote and ran them myself. One of them uses the whole app like a person: from the first start to a mended file on the server.
 
@@ -79,6 +98,6 @@ The icon in four versions and ten drawings were approved on December 26, 2026, a
 | Document control | Value |
 | --- | --- |
 | Status | First preview |
-| Internal document revision | rev.9 |
+| Internal document revision | rev.10 |
 | External document version | 1.0.0 |
-| Last edited | 2027-01-02T01:25:00+00:00 |
+| Last edited | 2027-01-02T08:20:00+00:00 |

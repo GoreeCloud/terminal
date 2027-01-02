@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.goreecloud.terminal.R
-import com.goreecloud.terminal.data.Saved
 
 /** Android offers what is typed in a field to the password manager of the phone, and that one asks whether it may keep it. A password here is used once and forgotten, so no field of this app is offered. */
 internal fun SemanticsPropertyReceiver.keptOut() { contentDataType = ContentDataType.None }
@@ -78,7 +77,6 @@ internal object Ink {
     val field = Color(0xFF1F2126); val sheet = Color(0xFF3A3D45); val dim = Color(0xFF6E727C)
     val alarm = Color(0xFF33161C); val alarmText = Color(0xFFF0CFCB); val alarmButton = Color(0xFFFFDAD5); val onAlarm = Color(0xFF4A0F0A)
 }
-internal fun Saved.Color.ink() = when (this) { Saved.Color.GREEN -> Ink.green; Saved.Color.RED -> Ink.red; Saved.Color.BLUE -> Ink.blue; Saved.Color.YELLOW -> Color(0xFFF2DC8C); Saved.Color.VIOLET -> Color(0xFFD8C2F3); Saved.Color.GREY -> Color(0xFFC9CED9) }
 internal val Mono = FontFamily(Font(R.font.jetbrains_mono_regular), Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold))
 
 internal object Lines {

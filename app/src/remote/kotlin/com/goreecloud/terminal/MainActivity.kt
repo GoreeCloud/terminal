@@ -3,16 +3,13 @@ package com.goreecloud.terminal
 
 import android.Manifest
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,7 +23,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 /** The one window of the app. */
-class MainActivity : ComponentActivity(), Asks {
+class MainActivity : ClipActivity("Terminal Remote"), Asks {
     private val desk get() = (application as App).desk
     private val nav get() = (application as App).nav
     private val scope = MainScope()
@@ -81,17 +78,6 @@ class MainActivity : ComponentActivity(), Asks {
             if (r.added > 0 && left.isNotEmpty()) android.widget.Toast.makeText(this, left.trim(), android.widget.Toast.LENGTH_LONG).show()
         }
     }
-    private val place = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        val k = nav.keeping; nav.keeping = null
-        if (uri != null && k != null) desk.work { val ok = try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(k.first.toByteArray()) }; true } catch (e: IOException) { false } catch (e: RuntimeException) { false }; desk.show { k.second(ok) } }
-    }
-    override fun save(name: String, text: String, then: (Boolean) -> Unit) { nav.keeping = text to then; place.launch(name) }
-    override fun clip(text: String): Boolean = try {
-        val c = ClipData.newPlainText("Terminal Remote", text)
-        if (Build.VERSION.SDK_INT >= 33) c.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(c); true
-    } catch (e: RuntimeException) { false } // more than Android moves from one app to another at once
-    override fun unclip() = getSystemService(ClipboardManager::class.java).clearPrimaryClip()
     override fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Terminal Remote", text))
     private companion object { const val NEAR = "android.permission.ACCESS_LOCAL_NETWORK" }
 }

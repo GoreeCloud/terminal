@@ -13,16 +13,19 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 
+/** An app that has sessions. */
+interface Holds { val sessions: Int; fun closeAll() }
+
 /** Tells Android that sessions are open, so that they go on while another app is on the screen or the phone is dark. */
 class Keep : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val desk = (application as App).desk
+        val desk = application as Holds
         if (intent?.action == CLOSE) desk.closeAll()
-        val n = note(this, maxOf(1, desk.open.size))
+        val n = note(this, maxOf(1, desk.sessions))
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         // Nothing can be brought back after Android has ended the app, so it does not start again by itself.
-        if (desk.open.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        if (desk.sessions == 0) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         return START_NOT_STICKY
     }
     companion object {
@@ -34,7 +37,7 @@ class Keep : Service() {
         // It says how many and not where, because anyone can see it.
         private fun note(c: Context, open: Int): Notification {
             c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("open", "Open sessions", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-            val go = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+            val go = PendingIntent.getActivity(c, 0, c.packageManager.getLaunchIntentForPackage(c.packageName)!!, PendingIntent.FLAG_IMMUTABLE)
             val end = PendingIntent.getService(c, 1, Intent(c, Keep::class.java).setAction(CLOSE), PendingIntent.FLAG_IMMUTABLE)
             return Notification.Builder(c, "open").setSmallIcon(R.drawable.launcher_monochrome).setColor(0xFFFFB454.toInt()).setContentTitle(if (open == 1) "1 session is open" else "$open sessions are open")
                 .setContentIntent(go).setOngoing(true).setShowWhen(false).addAction(Notification.Action.Builder(null as Icon?, if (open == 1) "Close it" else "Close all", end).build()).build()
