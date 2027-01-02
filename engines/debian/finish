@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # The last touches to the Debian that comes with GoreeCloud Terminal. $1 is its folder. What the app itself brings along comes later, from the app.
 set -eu; r=$1
+# Debian's own start file would change the prompt again. This one leaves it alone, and is free for the person.
+printf '# Your own settings for the shell. They come after those of Terminal.\n' > "$r/etc/skel/.bashrc"
 chroot "$r" useradd --uid 1000 --user-group --create-home --shell /bin/bash me
 # The person is the only one here, and becomes root through the app and not with a password.
 printf 'terminal\n' > "$r/etc/hostname"; printf '127.0.0.1 localhost terminal\n::1 localhost\n' > "$r/etc/hosts"

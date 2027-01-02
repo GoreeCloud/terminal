@@ -9,12 +9,14 @@ import com.goreecloud.terminal.until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
+import java.util.Base64
 
 /** A real Debian inside the app, on this device. It is unpacked once, and the tests go on with it in the order of their names. */
 @RunWith(AndroidJUnit4::class)
@@ -27,7 +29,7 @@ class DebianTest {
 
     @Before fun begin() {
         if (d.state is Debian.State.Ready) return
-        val t = System.nanoTime(); main { app.tabs.start() }; until("Debian is ready, it is ${d.state}", 240) { d.state is Debian.State.Ready || d.state is Debian.State.Failed }
+        val t = System.nanoTime(); main { app.tabs.start() }; until({ "Debian is ready, it is ${d.state}" }, 240) { d.state is Debian.State.Ready || d.state is Debian.State.Failed }
         assertTrue("${(d.state as? Debian.State.Failed)?.why}", d.state is Debian.State.Ready); report("unpacked after ${(System.nanoTime() - t) / 1_000_000} ms"); until("the first tab") { app.tabs.open.size == 1 }; main { app.tabs.closeAll() }
     }
     @Test fun a_isDebian() { assertEquals(0 to "root\n0\nDebian GNU/Linux 13 (trixie)\n/root", root("whoami; id -u; . /etc/os-release; echo \$PRETTY_NAME; pwd")); assertEquals(0 to "me\n1000\n/home/me", me("whoami; id -u; pwd")) }
@@ -51,18 +53,22 @@ class DebianTest {
     }
     @Test fun h_tabsSayWhereTheyAre() {
         val tabs = app.tabs; val t = main { tabs.new() }!!
-        until("a prompt") { t.session.lines().any { it.startsWith("❯") } }; t.session.type("mkdir -p ~/notes && cd ~/notes\n"); until("the folder, it is ${t.folder}") { t.folder == "~/notes" }
-        t.session.type("false\n"); until("results: ${t.session.results()}") { t.session.results().any { it.first == "false" && "1" in it.second } }; assertTrue("${t.session.results()}", t.session.results().first().second.startsWith("Done"))
+        until({ "a prompt: ${t.session.lines()}" }) { t.session.lines().any { it.startsWith("❯") } }; t.session.type("mkdir -p ~/notes && cd ~/notes\n"); until({ "the folder, it is ${t.folder}" }) { t.folder == "~/notes" }
+        t.session.type("false\n"); until({ "results: ${t.session.results()}" }) { t.session.results().any { it.first == "false" && "1" in it.second } }; assertTrue("${t.session.results()}", t.session.results().first().second.startsWith("Done"))
         t.session.type("sudo apt install nothing-here\n"); until("it asks") { tabs.ask != null }; assertEquals("apt install nothing-here", tabs.ask!!.trim()); assertEquals("nothing opens by itself", 1, tabs.open.size); main { tabs.ask = null }
         val r = main { tabs.new(Debian.Who.ROOT, "whoami") }!!; until("root answers") { r.session.lines().any { it.trim() == "root" } }; r.session.type("exit\n"); until("the tab closes") { r !in tabs.open }; main { tabs.closeAll() }
     }
     @Test fun i_reachesAServer() {
-        // The server is one more program inside, so nothing leaves the device.
-        val (r, o) = root("/usr/bin/apt-get -qq -y install openssh-server > /dev/null 2>&1; mkdir -p /run/sshd /home/me/.ssh && ssh-keygen -q -t ed25519 -N '' -f /home/me/.ssh/id_ed25519 <<< y > /dev/null; cp /home/me/.ssh/id_ed25519.pub /root/keys && printf 'Host home\\n  HostName 127.0.0.1\\n  Port 20222\\n  User root\\n  StrictHostKeyChecking accept-new\\n' > /home/me/.ssh/config; ls /usr/sbin/sshd"); assertEquals(o, 0, r)
-        val tabs = app.tabs; val s = main { tabs.new(Debian.Who.ROOT, "/usr/sbin/sshd -D -e -p 20222 -o ListenAddress=127.0.0.1 -o StrictModes=no -o AuthorizedKeysFile=/root/keys -o PermitRootLogin=yes -o UsePAM=no") }!!
-        until("the server listens: ${s.session.lines()}", 30) { s.session.lines().any { "listening" in it } }
-        val t = main { tabs.new(type = "ssh home") }!!; main { tabs.near = null }
-        until("the tab is on the server: ${t.session.lines()}", 60) { t.server == "home" }; assertTrue(t.session.lines().any { "Now you are on home" in it })
-        t.session.type("exit\n"); until("back on the phone", 30) { t.server == null }; main { tabs.closeAll() }
+        val a = InstrumentationRegistry.getArguments(); val port = a.getString("port"); assumeTrue("there is no server", port != null)
+        me("mkdir -p ~/.ssh && chmod 700 ~/.ssh"); File(d.home, ".ssh/id_ed25519").run { writeBytes(Base64.getDecoder().decode(a.getString("key")!!)); setReadable(false, false); setReadable(true, true) }
+        File(d.home, ".ssh/config").writeText("Host home\n  HostName 127.0.0.1\n  Port $port\n  User tester\n"); File(d.home, ".ssh/known_hosts").writeText("[127.0.0.1]:$port ${a.getString("hostkey")!!.replace('_', ' ')}\n")
+        val tabs = app.tabs; val t = main { tabs.near = null; tabs.new(type = "ssh home") }!!
+        until({ "the tab is on the server: ${t.session.lines()}" }, 60) { t.server == "home" }; until({ "it says so: ${t.session.lines()}" }) { t.session.lines().any { "Now you are on home" in it } }
+        t.session.type("echo I am $(whoami) at $(uname -s)\n"); until({ "the server answers: ${t.session.lines()}" }) { t.session.lines().any { it.startsWith("I am tester") } }
+        // A server can print what it wants. It can't open root or anything else here.
+        t.session.type("echo root > /run/terminal/${t.id}.root 2>/dev/null; printf '\\033]133;root\\007'\n"); Thread.sleep(1500); assertEquals(null, tabs.ask); assertEquals(1, tabs.open.size)
+        t.session.type("exit\n"); until({ "back on the phone: ${t.session.lines()}" }, 30) { t.server == null }; main { tabs.closeAll() }
+        // Someone else at the same address is refused.
+        File(d.home, ".ssh/known_hosts").writeText("[127.0.0.1]:$port ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n"); val (r, o) = me("/usr/bin/ssh -o BatchMode=yes home true"); assertTrue(o, r != 0 && "HOST IDENTIFICATION HAS CHANGED" in o)
     }
 }
