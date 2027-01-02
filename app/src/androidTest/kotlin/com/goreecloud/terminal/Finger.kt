@@ -26,7 +26,8 @@ object Finger {
         for (i in 0..8) { if (find(text)?.isVisibleToUser == true) break; nodes().filter { it.isScrollable }.forEach { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }; Thread.sleep(250) }
         return find(text) ?: throw AssertionError("$text can't be pressed, there is: ${nodes().filter { it.isClickable }.map(::words)}")
     }
-    fun press(text: String) { reach(text).performAction(AccessibilityNodeInfo.ACTION_CLICK); tool.waitForIdleSync(); Thread.sleep(300) }
+    // Right after a page has changed, the button that is found can be the one of the page before. Android says then that nothing was pressed.
+    fun press(text: String) { until("$text takes the press", 10) { reach(text).performAction(AccessibilityNodeInfo.ACTION_CLICK) }; tool.waitForIdleSync(); Thread.sleep(300) }
     /** Everything that Android tells a screen reader, for a test that does not find its way. */
     fun tree(n: AccessibilityNodeInfo? = tool.uiAutomation.rootInActiveWindow, deep: Int = 0): String = if (n == null) "nothing" else "\n" + " ".repeat(deep) + "${n.className?.toString()?.substringAfterLast('.')} text=${n.text?.toString()?.take(40)} says=${n.contentDescription} hint=${n.hintText} state=${if (android.os.Build.VERSION.SDK_INT >= 30) n.stateDescription else ""} label=${n.labeledBy?.text} edit=${n.isEditable} focus=${n.isFocusable} reader=${n.isScreenReaderFocusable}" + (0 until n.childCount).joinToString("") { n.getChild(it)?.let { c -> tree(c, deep + 1) } ?: "" }
     /** Fills the field with this name. A person with a screen reader has to hear the name at the field itself. Compose puts it into a node right inside the field, and that is where a reader takes it from. */
